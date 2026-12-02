@@ -12,7 +12,9 @@ public record CrashRecoveryResult(
         int redonePageUpdates,
         int undonePageUpdates,
         int idempotentPageSkips,
-        boolean tornTailRepaired
+        boolean tornTailRepaired,
+        boolean checkpointMetadataUsed,
+        boolean checkpointMetadataFallback
 ) {
 
     public CrashRecoveryResult {
@@ -28,6 +30,8 @@ public record CrashRecoveryResult(
                 0,
                 0,
                 0,
+                false,
+                false,
                 false
         );
     }

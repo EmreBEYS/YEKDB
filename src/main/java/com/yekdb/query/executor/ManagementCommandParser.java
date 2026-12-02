@@ -70,6 +70,10 @@ final class ManagementCommandParser {
     Command parse(String sql) {
         String upperSql = sql.toUpperCase(Locale.ROOT);
 
+        if (upperSql.equals("CHECKPOINT")) {
+            return new CheckpointCommand();
+        }
+
         if (upperSql.startsWith("CREATE DATABASE ")) {
             return new CreateDatabaseCommand(
                     extractValueAfterKeyword(sql, "CREATE DATABASE")

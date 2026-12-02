@@ -125,6 +125,17 @@ public final class WalRecord {
             return;
         }
 
+        if (type == WalRecordType.CHECKPOINT) {
+            if (pageId != -1
+                    || beforeImage.length != 0
+                    || afterImage.length != 0) {
+                throw new IllegalArgumentException(
+                        "Checkpoint records cannot contain page images."
+                );
+            }
+            return;
+        }
+
         if (transactionId <= 0) {
             throw new IllegalArgumentException(
                     "Transaction boundary ID must be positive."

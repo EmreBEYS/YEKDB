@@ -1,5 +1,10 @@
 package com.yekdb.storage;
 
+import com.yekdb.storage.checkpoint.CheckpointConfig;
+import com.yekdb.storage.checkpoint.CheckpointMetadata;
+import com.yekdb.storage.checkpoint.CheckpointMetadataStore;
+import com.yekdb.storage.checkpoint.CheckpointResult;
+import com.yekdb.storage.checkpoint.CheckpointTransaction;
 import com.yekdb.storage.file.DataFile;
 import com.yekdb.storage.file.DatabaseHeader;
 import com.yekdb.storage.record.page.Page;
@@ -14,9 +19,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * YEKDB depolama alt sisteminin ana yöneticisidir.
@@ -40,26 +45,64 @@ public final class StorageEngine {
 
     private final CrashRecoveryManager crashRecoveryManager;
 
-    private final Set<Long> activeWalTransactions;
+    private final Map<Long, CheckpointTransaction> activeWalTransactions;
+
+    private final Map<Integer, Long> dirtyPages;
+
+    private final CheckpointConfig checkpointConfig;
+
+    private final CheckpointMetadataStore checkpointMetadataStore;
 
     private CrashRecoveryResult lastRecoveryResult;
 
     private long nextWalTransactionId;
 
+    private long walRecordsSinceCheckpoint;
+
+    private long automaticCheckpointCount;
+
+    private long lastCheckpointLsn;
+
     private boolean initialized;
 
     public StorageEngine(Path dataFilePath) {
+
+        this(
+                dataFilePath,
+                CheckpointConfig.fromSystemProperties()
+        );
+    }
+
+    public StorageEngine(
+            Path dataFilePath,
+            CheckpointConfig checkpointConfig
+    ) {
 
         Objects.requireNonNull(
                 dataFilePath,
                 "Data file path cannot be null."
         );
 
+        this.checkpointConfig = Objects.requireNonNull(
+                checkpointConfig,
+                "Checkpoint config cannot be null."
+        );
+
         this.dataFile = new DataFile(dataFilePath);
         this.crashRecoveryManager = new CrashRecoveryManager();
-        this.activeWalTransactions = new HashSet<>();
+        this.activeWalTransactions = new LinkedHashMap<>();
+        this.dirtyPages = new LinkedHashMap<>();
+        this.checkpointMetadataStore = new CheckpointMetadataStore(
+                dataFilePath.resolveSibling(
+                        dataFilePath.getFileName()
+                                + CheckpointMetadataStore.FILE_SUFFIX
+                )
+        );
         this.lastRecoveryResult = CrashRecoveryResult.empty();
         this.nextWalTransactionId = 0;
+        this.walRecordsSinceCheckpoint = 0;
+        this.automaticCheckpointCount = 0;
+        this.lastCheckpointLsn = 0;
         this.initialized = false;
     }
 
@@ -69,7 +112,7 @@ public final class StorageEngine {
      * Boş dosyada yeni bir DatabaseHeader oluşturulur.
      * Mevcut dosyada header okunur ve doğrulanır.
      */
-    public void initialize() throws IOException {
+    public synchronized void initialize() throws IOException {
 
         if (initialized) {
             return;
@@ -83,6 +126,9 @@ public final class StorageEngine {
             if (newDatabase) {
                 createNewDatabase();
                 Files.deleteIfExists(resolveWalPath());
+                Files.deleteIfExists(
+                        checkpointMetadataStore.getPath()
+                );
             } else {
                 openExistingDatabase();
             }
@@ -92,16 +138,30 @@ public final class StorageEngine {
             );
             walManager.open();
 
+            CheckpointMetadataStore.LoadResult checkpointLoad =
+                    checkpointMetadataStore.load();
+
             lastRecoveryResult = crashRecoveryManager.recover(
                     dataFile,
-                    walManager
+                    walManager,
+                    checkpointLoad
             );
             databaseHeader = readDatabaseHeader();
-            nextWalTransactionId = walManager.readAll()
+            List<WalRecord> recoveredRecords = walManager.readAll();
+            nextWalTransactionId = recoveredRecords
                     .stream()
                     .mapToLong(WalRecord::getTransactionId)
                     .max()
                     .orElse(0L);
+            if (lastRecoveryResult.checkpointMetadataUsed()
+                    && checkpointLoad.metadata().isPresent()) {
+                CheckpointMetadata metadata = checkpointLoad.metadata().get();
+                nextWalTransactionId = Math.max(
+                        nextWalTransactionId,
+                        metadata.lastTransactionId()
+                );
+                lastCheckpointLsn = metadata.checkpointLsn();
+            }
 
             pageManager = new PageManager(
                     dataFile,
@@ -128,7 +188,7 @@ public final class StorageEngine {
     /**
      * Storage Engine'i güvenli biçimde kapatır.
      */
-    public void shutdown() throws IOException {
+    public synchronized void shutdown() throws IOException {
 
         if (!initialized && !dataFile.isOpen()) {
             return;
@@ -175,6 +235,7 @@ public final class StorageEngine {
             walManager = null;
             databaseHeader = null;
             activeWalTransactions.clear();
+            dirtyPages.clear();
         }
 
         if (failure != null) {
@@ -188,7 +249,7 @@ public final class StorageEngine {
      * Yeni bir sayfa eklenirse DatabaseHeader içerisindeki
      * totalPages değeri otomatik güncellenir.
      */
-    public void writePage(Page page) throws IOException {
+    public synchronized void writePage(Page page) throws IOException {
 
         writePage(
                 0,
@@ -205,7 +266,7 @@ public final class StorageEngine {
      * @param page          yazilacak fiziksel sayfa
      * @return kayda ayrilan monoton LSN
      */
-    public long writePage(
+    public synchronized long writePage(
             long transactionId,
             Page page
     ) throws IOException {
@@ -231,7 +292,20 @@ public final class StorageEngine {
             databaseHeader = readDatabaseHeader();
         }
 
-        dataFile.sync();
+        dirtyPages.putIfAbsent(pageId, lsn);
+        CheckpointTransaction transaction =
+                activeWalTransactions.get(transactionId);
+        if (transaction != null) {
+            activeWalTransactions.put(
+                    transactionId,
+                    new CheckpointTransaction(
+                            transaction.firstLsn(),
+                            lsn
+                    )
+            );
+        }
+        walRecordsSinceCheckpoint++;
+        maybeAutomaticCheckpoint();
 
         return lsn;
     }
@@ -280,16 +354,64 @@ public final class StorageEngine {
     /**
      * Checkpoint zamanını günceller.
      */
-    public void checkpoint() throws IOException {
+    public synchronized CheckpointResult checkpoint() throws IOException {
+        return checkpoint(false);
+    }
 
+    private CheckpointResult checkpoint(
+            boolean automatic
+    ) throws IOException {
         ensureInitialized();
+        refreshTrackingFromWal();
 
-        databaseHeader.updateLastCheckpoint(
-                System.currentTimeMillis()
+        Map<Long, CheckpointTransaction> activeSnapshot =
+                Map.copyOf(activeWalTransactions);
+        Map<Integer, Long> dirtySnapshot = Map.copyOf(dirtyPages);
+
+        long checkpointLsn = walManager.appendCheckpoint(
+                nextWalTransactionId
         );
+        walManager.force();
 
+        long now = System.currentTimeMillis();
+        databaseHeader.updateLastCheckpoint(now);
         writeDatabaseHeader();
         dataFile.sync();
+        dirtyPages.clear();
+
+        long safeWalLsn = checkpointLsn;
+        for (CheckpointTransaction transaction : activeSnapshot.values()) {
+            safeWalLsn = Math.min(
+                    safeWalLsn,
+                    transaction.firstLsn()
+            );
+        }
+
+        checkpointMetadataStore.store(
+                new CheckpointMetadata(
+                        now,
+                        checkpointLsn,
+                        safeWalLsn,
+                        nextWalTransactionId,
+                        activeSnapshot,
+                        dirtySnapshot
+                )
+        );
+        int retained = walManager.pruneBefore(safeWalLsn);
+        lastCheckpointLsn = checkpointLsn;
+        walRecordsSinceCheckpoint = 0;
+        if (automatic) {
+            automaticCheckpointCount++;
+        }
+
+        return new CheckpointResult(
+                checkpointLsn,
+                safeWalLsn,
+                retained,
+                activeSnapshot,
+                dirtySnapshot,
+                automatic
+        );
     }
 
     public long getFileSize() throws IOException {
@@ -325,6 +447,23 @@ public final class StorageEngine {
         return resolveWalPath();
     }
 
+    public Path getCheckpointMetadataPath() {
+        return checkpointMetadataStore.getPath();
+    }
+
+    public synchronized Map<Long, CheckpointTransaction>
+    getActiveWalTransactions() {
+        return Map.copyOf(activeWalTransactions);
+    }
+
+    public synchronized Map<Integer, Long> getDirtyPageTable() {
+        return Map.copyOf(dirtyPages);
+    }
+
+    public synchronized long getAutomaticCheckpointCount() {
+        return automaticCheckpointCount;
+    }
+
     public List<WalRecord> readWalRecords()
             throws IOException {
 
@@ -345,9 +484,14 @@ public final class StorageEngine {
         long transactionId = Math.incrementExact(
                 nextWalTransactionId
         );
-        walManager.appendTransactionBegin(transactionId);
-        activeWalTransactions.add(transactionId);
+        long beginLsn = walManager.appendTransactionBegin(transactionId);
+        activeWalTransactions.put(
+                transactionId,
+                new CheckpointTransaction(beginLsn, beginLsn)
+        );
         nextWalTransactionId = transactionId;
+        walRecordsSinceCheckpoint++;
+        maybeAutomaticCheckpoint();
         return transactionId;
     }
 
@@ -362,6 +506,8 @@ public final class StorageEngine {
         ensureActiveWalTransaction(transactionId);
         walManager.appendTransactionCommit(transactionId);
         activeWalTransactions.remove(transactionId);
+        walRecordsSinceCheckpoint++;
+        maybeAutomaticCheckpoint();
     }
 
     public CrashRecoveryResult getLastRecoveryResult() {
@@ -494,6 +640,7 @@ public final class StorageEngine {
         databaseHeader = null;
         pageManager = null;
         activeWalTransactions.clear();
+        dirtyPages.clear();
 
         if (walManager != null) {
             try {
@@ -511,7 +658,7 @@ public final class StorageEngine {
     ) {
         ensureInitialized();
 
-        if (!activeWalTransactions.contains(transactionId)) {
+        if (!activeWalTransactions.containsKey(transactionId)) {
             throw new IllegalStateException(
                     "WAL transaction is not active: "
                             + transactionId
@@ -529,5 +676,41 @@ public final class StorageEngine {
         return dataPath.resolveSibling(
                 fileName + WalManager.FILE_SUFFIX
         );
+    }
+
+    private void maybeAutomaticCheckpoint() throws IOException {
+        if (checkpointConfig.automaticCheckpointEnabled()
+                && walRecordsSinceCheckpoint
+                >= checkpointConfig.automaticWalRecordInterval()) {
+            checkpoint(true);
+        }
+    }
+
+    private void refreshTrackingFromWal() throws IOException {
+        for (WalRecord record : walManager.readAll()) {
+            if (record.getLsn() <= lastCheckpointLsn) {
+                continue;
+            }
+            if (record.getType()
+                    == com.yekdb.storage.wal.WalRecordType.PAGE_UPDATE) {
+                dirtyPages.putIfAbsent(
+                        record.getPageId(),
+                        record.getLsn()
+                );
+                CheckpointTransaction transaction =
+                        activeWalTransactions.get(
+                                record.getTransactionId()
+                        );
+                if (transaction != null) {
+                    activeWalTransactions.put(
+                            record.getTransactionId(),
+                            new CheckpointTransaction(
+                                    transaction.firstLsn(),
+                                    record.getLsn()
+                            )
+                    );
+                }
+            }
+        }
     }
 }

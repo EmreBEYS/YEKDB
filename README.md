@@ -1295,7 +1295,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.16.jar
+java -jar target/yekdb-1.0.17.jar
 ```
 
 The default data directory is:
@@ -1314,7 +1314,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.16.jar
+     -jar target/yekdb-1.0.17.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -1450,12 +1450,12 @@ The `\history` command itself is intentionally not added to history.
 
 YEKDB uses JUnit 5 with regression testing after every development phase.
 
-Current V1-compatible status after Sprint 01-02 Crash Recovery:
+Current V1-compatible status after Sprint 01-03 Checkpoint System:
 
 ```text
 Compile: SUCCESS
 Package: SUCCESS (runnable JAR)
-Tests:   2059 / 2059 PASSED
+Tests:   2066 / 2066 PASSED
 V1 final integration: PASSED
 ```
 
@@ -2456,6 +2456,12 @@ The Sprint 01-02 release is `v1.0.16`, combining the 01-01 physical WAL foundati
 analysis, redo and undo recovery. Windows and Apple Silicon packages are produced by the dedicated
 v1.0.16 release workflow after the full regression suite succeeds.
 
+Sprint 01-03 is released as `v1.0.17`. It adds manual SQL and configurable automatic checkpoints,
+active transaction (`firstLSN` / `lastLSN`) and dirty-page (`recLSN`) tracking, atomic CRC32
+checkpoint metadata, checkpoint-aware recovery, and safe WAL retention. Corrupt or stale metadata
+never blocks recovery: the engine falls back to the complete retained WAL. The measured checkpoint
+comparison is documented in `docs/Benchmarks/YEKDB_1.0.17_Checkpoint_Recovery.md`.
+
 ## Roadmap
 
 ### Completed / Established
@@ -2529,6 +2535,7 @@ v1.0.16 release workflow after the full regression suite succeeds.
 - Runtime `READ UNCOMMITTED` support and centralized isolation policies
 - Bounded post-cleanup deadlock incident diagnostics
 - Runtime `EXPLAIN ANALYZE` query inspection
+- Physical WAL checkpoints, safe retention and checkpoint-aware recovery
 
 ### Post-V1 Directions
 
@@ -2542,7 +2549,7 @@ v1.0.16 release workflow after the full regression suite succeeds.
 - Extended `ALTER COLUMN` operations such as type/default changes
 - Further physical storage and free-space management
 - Persistent index storage / recovery improvements
-- WAL checkpoint truncation and page-LSN optimization
+- Page-LSN persistence and finer-grained buffer-pool flushing
 - Buffer pool
 - Row/page-level locking and MVCC
 - Client/server architecture

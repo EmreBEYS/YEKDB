@@ -1,5 +1,7 @@
 package com.yekdb.storage.recovery;
 
+import com.yekdb.storage.checkpoint.CheckpointMetadata;
+import com.yekdb.storage.checkpoint.CheckpointMetadataStore;
 import com.yekdb.storage.file.DataFile;
 import com.yekdb.storage.file.DatabaseHeader;
 import com.yekdb.storage.record.page.Page;
@@ -17,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 
 /**
  * Fiziksel WAL icin analysis, redo ve undo kurtarmasini yurutur.
@@ -32,7 +35,28 @@ public final class CrashRecoveryManager {
             WalManager walManager
     ) throws IOException {
 
-        List<WalRecord> records = walManager.readAll();
+        return recover(
+                dataFile,
+                walManager,
+                new CheckpointMetadataStore.LoadResult(
+                        Optional.empty(),
+                        CheckpointMetadataStore.Status.ABSENT
+                )
+        );
+    }
+
+    public CrashRecoveryResult recover(
+            DataFile dataFile,
+            WalManager walManager,
+            CheckpointMetadataStore.LoadResult checkpointLoad
+    ) throws IOException {
+
+        List<WalRecord> allRecords = walManager.readAll();
+        RecoveryInput recoveryInput = selectRecoveryInput(
+                allRecords,
+                checkpointLoad
+        );
+        List<WalRecord> records = recoveryInput.records;
         Analysis analysis = analyze(records);
         Counters counters = new Counters();
 
@@ -57,8 +81,36 @@ public final class CrashRecoveryManager {
                 counters.redone,
                 counters.undone,
                 counters.skipped,
-                walManager.repairedTornTailOnOpen()
+                walManager.repairedTornTailOnOpen(),
+                recoveryInput.metadataUsed,
+                recoveryInput.metadataFallback
         );
+    }
+
+    private RecoveryInput selectRecoveryInput(
+            List<WalRecord> records,
+            CheckpointMetadataStore.LoadResult checkpointLoad
+    ) {
+        boolean corruptMetadata = checkpointLoad.status()
+                == CheckpointMetadataStore.Status.CORRUPT;
+        Optional<CheckpointMetadata> optional = checkpointLoad.metadata();
+        if (optional.isEmpty()) {
+            return new RecoveryInput(records, false, corruptMetadata);
+        }
+
+        CheckpointMetadata metadata = optional.get();
+        boolean anchorPresent = records.stream().anyMatch(record ->
+                record.getType() == WalRecordType.CHECKPOINT
+                        && record.getLsn() == metadata.checkpointLsn()
+        );
+        if (!anchorPresent) {
+            return new RecoveryInput(records, false, true);
+        }
+
+        List<WalRecord> suffix = records.stream()
+                .filter(record -> record.getLsn() >= metadata.safeWalLsn())
+                .toList();
+        return new RecoveryInput(suffix, true, false);
     }
 
     private Analysis analyze(
@@ -72,6 +124,10 @@ public final class CrashRecoveryManager {
 
         for (WalRecord record : records) {
             long transactionId = record.getTransactionId();
+
+            if (record.getType() == WalRecordType.CHECKPOINT) {
+                continue;
+            }
 
             if (record.getType() == WalRecordType.PAGE_UPDATE) {
                 validatePageUpdate(record);
@@ -364,5 +420,12 @@ public final class CrashRecoveryManager {
             this.image = image;
             this.action = action;
         }
+    }
+
+    private record RecoveryInput(
+            List<WalRecord> records,
+            boolean metadataUsed,
+            boolean metadataFallback
+    ) {
     }
 }

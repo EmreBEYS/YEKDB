@@ -2,6 +2,36 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.17] — 2026-12-02
+
+### Added
+
+- Manual SQL `CHECKPOINT` and configurable automatic checkpoints via
+  `yekdb.checkpoint.auto-records`.
+- Active transaction snapshots with `firstLSN` / `lastLSN` and dirty-page snapshots with
+  `recLSN`.
+- Versioned, CRC32-protected checkpoint metadata written through an atomic file replacement.
+- Checkpoint-aware recovery summaries and safe full-WAL fallback for absent, stale or corrupt
+  metadata.
+- Separate-JVM checkpoint crash injection, concurrency, idempotency, retention, dirty-page and
+  automatic-checkpoint regression coverage.
+
+### Changed
+
+- Checkpoint ordering is WAL force, database/header flush, atomic metadata publication, then
+  retention cleanup.
+- WAL cleanup retains the earliest active transaction undo chain and an LSN high-watermark
+  checkpoint anchor.
+- Recovery begins at the validated safe checkpoint boundary instead of scanning the full retained
+  history.
+- Core, CLI and launcher versions are aligned to `1.0.17`.
+
+### Measured
+
+- The reproducible 128-update, seven-iteration benchmark reduced median analyzed WAL records from
+  128 to 1 (99.219%) and median recovery initialization from 6.608 ms to 2.281 ms (65.473%) on the
+  release verification host. See `docs/Benchmarks/YEKDB_1.0.17_Checkpoint_Recovery.md`.
+
 ## [1.0.16] — 2026-11-28
 
 ### Added

@@ -6,7 +6,10 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -126,12 +129,93 @@ public final class WalManager implements AutoCloseable {
         );
     }
 
+    public synchronized long appendCheckpoint(
+            long lastTransactionId
+    ) throws IOException {
+        return append(
+                lastTransactionId,
+                -1,
+                WalRecordType.CHECKPOINT,
+                new byte[0],
+                new byte[0]
+        );
+    }
+
     public synchronized List<WalRecord> readAll()
             throws IOException {
 
         ensureOpen();
 
         return reader.scan(channel).records();
+    }
+
+    public synchronized void force() throws IOException {
+        ensureOpen();
+        channel.force(true);
+    }
+
+    /**
+     * retentionLsn oncesindeki kayitlari atomik bir WAL degisimiyle temizler.
+     * Checkpoint kaydi retention sinirinda kaldigi icin LSN yuksek su izi korunur.
+     */
+    public synchronized int pruneBefore(
+            long retentionLsn
+    ) throws IOException {
+        ensureOpen();
+        if (retentionLsn <= 0) {
+            throw new IllegalArgumentException(
+                    "WAL retention LSN must be positive."
+            );
+        }
+
+        WalReader.ScanResult scan = reader.scan(channel);
+        List<WalRecord> retained = new ArrayList<>();
+        for (WalRecord record : scan.records()) {
+            if (record.getLsn() >= retentionLsn) {
+                retained.add(record);
+            }
+        }
+        if (retained.size() == scan.records().size()) {
+            return retained.size();
+        }
+        if (retained.isEmpty()) {
+            throw new IllegalStateException(
+                    "WAL pruning must retain a checkpoint anchor."
+            );
+        }
+
+        Path temporary = walPath.resolveSibling(
+                walPath.getFileName() + ".prune.tmp"
+        );
+        writePrunedWal(temporary, retained);
+
+        channel.close();
+        channel = null;
+        boolean replaced = false;
+        try {
+            try {
+                Files.move(
+                        temporary,
+                        walPath,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(
+                        temporary,
+                        walPath,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+            replaced = true;
+        } finally {
+            Files.deleteIfExists(temporary);
+            reopenAfterPrune();
+        }
+        if (!replaced) {
+            throw new IOException("WAL pruning did not replace the WAL file.");
+        }
+        return retained.size();
     }
 
     public Path getWalPath() {
@@ -182,6 +266,46 @@ public final class WalManager implements AutoCloseable {
         }
 
         channel.force(true);
+    }
+
+    private void writePrunedWal(
+            Path temporary,
+            List<WalRecord> records
+    ) throws IOException {
+        try (FileChannel output = FileChannel.open(
+                temporary,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE
+        )) {
+            ByteBuffer header = ByteBuffer.allocate(FILE_HEADER_SIZE);
+            header.putInt(FILE_MAGIC);
+            header.putShort(FILE_VERSION);
+            header.putShort(FILE_HEADER_SIZE);
+            header.putLong(0L);
+            header.flip();
+            while (header.hasRemaining()) {
+                output.write(header);
+            }
+            for (WalRecord record : records) {
+                ByteBuffer bytes = ByteBuffer.wrap(writer.serialize(record));
+                while (bytes.hasRemaining()) {
+                    output.write(bytes);
+                }
+            }
+            output.force(true);
+        }
+    }
+
+    private void reopenAfterPrune() throws IOException {
+        channel = FileChannel.open(
+                walPath,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.READ,
+                StandardOpenOption.WRITE
+        );
+        WalReader.ScanResult scan = reader.scan(channel);
+        nextLsn = scan.lastLsn() + 1;
     }
 
     private long appendBoundary(

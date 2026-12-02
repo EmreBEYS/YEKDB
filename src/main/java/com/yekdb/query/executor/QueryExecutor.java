@@ -9,6 +9,7 @@ import com.yekdb.index.RecordPointer;
 import com.yekdb.query.command.Command;
 import com.yekdb.query.command.AlterTableCommand;
 import com.yekdb.query.command.BeginTransactionCommand;
+import com.yekdb.query.command.CheckpointCommand;
 import com.yekdb.query.command.CommitTransactionCommand;
 import com.yekdb.query.command.CreateDatabaseCommand;
 import com.yekdb.query.command.CreateIndexCommand;
@@ -53,6 +54,7 @@ import com.yekdb.procedure.ProcedureMetadata;
 import com.yekdb.procedure.ProcedureCatalog;
 import com.yekdb.procedure.exception.ProcedureNotFoundException;
 import com.yekdb.storage.record.Row;
+import com.yekdb.storage.StorageEngine;
 import com.yekdb.storage.table.Column;
 import com.yekdb.storage.table.DataType;
 import com.yekdb.storage.table.Table;
@@ -77,6 +79,9 @@ import com.yekdb.view.ViewDefinition;
 import com.yekdb.view.ViewMetadata;
 
 import java.time.Duration;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -659,6 +664,10 @@ public final class QueryExecutor implements AutoCloseable {
                 );
             }
 
+            if (command instanceof CheckpointCommand) {
+                return executeCheckpoint();
+            }
+
             if (command
                     instanceof CommitTransactionCommand value) {
 
@@ -1053,6 +1062,10 @@ public final class QueryExecutor implements AutoCloseable {
             return "SELECT";
         }
 
+        if (command instanceof CheckpointCommand) {
+            return "CHECKPOINT";
+        }
+
         if (command instanceof BeginTransactionCommand) {
             return "BEGIN";
         }
@@ -1419,6 +1432,55 @@ public final class QueryExecutor implements AutoCloseable {
                 "Savepoints",
                 columns,
                 rows
+        );
+    }
+
+    /**
+     * Aktif veritabanindaki tum fiziksel tablo data dosyalarini checkpoint eder.
+     */
+    private ExecuteResult executeCheckpoint() {
+        Path databaseDirectory = requireTableManager()
+                .getDatabaseDirectory();
+        int checkpointed = 0;
+
+        try {
+            List<Path> dataFiles;
+            try (var files = Files.list(databaseDirectory)) {
+                dataFiles = files
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName()
+                                .toString()
+                                .toLowerCase(Locale.ROOT)
+                                .endsWith(".data"))
+                        .sorted()
+                        .toList();
+            }
+
+            for (Path dataFile : dataFiles) {
+                StorageEngine storageEngine =
+                        new StorageEngine(dataFile);
+                try {
+                    storageEngine.initialize();
+                    storageEngine.checkpoint();
+                    checkpointed++;
+                } finally {
+                    if (storageEngine.isInitialized()) {
+                        storageEngine.shutdown();
+                    }
+                }
+            }
+        } catch (IOException exception) {
+            throw new QueryExecutionException(
+                    "CHECKPOINT failed for database: "
+                            + databaseDirectory,
+                    exception
+            );
+        }
+
+        return ExecuteResult.success(
+                "Checkpoint completed successfully for "
+                        + checkpointed
+                        + " data file(s)."
         );
     }
 
