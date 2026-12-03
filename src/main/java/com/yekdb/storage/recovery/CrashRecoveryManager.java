@@ -249,6 +249,7 @@ public final class CrashRecoveryManager {
             )) {
                 plan.source = record;
                 plan.action = RecoveryAction.UNDO;
+                plan.countLogicalUndo = true;
             }
         }
 
@@ -305,7 +306,14 @@ public final class CrashRecoveryManager {
         if (size >= offset + Page.PAGE_SIZE) {
             byte[] current = dataFile.read(offset, Page.PAGE_SIZE);
             if (Arrays.equals(current, image)) {
-                counters.skipped++;
+                if (plan.action == RecoveryAction.UNDO
+                        && plan.countLogicalUndo) {
+                    /* The buffer pool may have kept the loser update out of
+                     * the data file. It is still a completed logical undo. */
+                    counters.undone++;
+                } else {
+                    counters.skipped++;
+                }
                 return;
             }
         }
@@ -410,6 +418,7 @@ public final class CrashRecoveryManager {
         private WalRecord source;
         private byte[] image;
         private RecoveryAction action;
+        private boolean countLogicalUndo;
 
         private PagePlan(
                 WalRecord source,

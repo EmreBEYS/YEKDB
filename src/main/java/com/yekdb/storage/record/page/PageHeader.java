@@ -14,6 +14,7 @@ import java.util.Objects;
  * 8       4     Record count
  * 12      4     Used bytes
  * 16      4     Next page ID
+ * trailer 8     Durable page LSN (physical page tail)
  *
  * Toplam: 20 byte
  */
@@ -32,6 +33,8 @@ public final class PageHeader {
     private int usedBytes;
 
     private int nextPageId;
+
+    private long pageLsn;
 
     public PageHeader(
             int pageId,
@@ -52,6 +55,7 @@ public final class PageHeader {
         this.recordCount = 0;
         this.usedBytes = 0;
         this.nextPageId = NO_NEXT_PAGE;
+        this.pageLsn = 0;
     }
 
     public int getPageId() {
@@ -111,5 +115,18 @@ public final class PageHeader {
         }
 
         this.nextPageId = nextPageId;
+    }
+
+    public long getPageLsn() {
+        return pageLsn;
+    }
+
+    public void setPageLsn(long pageLsn) {
+        if (pageLsn < 0) {
+            throw new IllegalArgumentException(
+                    "Page LSN cannot be negative."
+            );
+        }
+        this.pageLsn = pageLsn;
     }
 }

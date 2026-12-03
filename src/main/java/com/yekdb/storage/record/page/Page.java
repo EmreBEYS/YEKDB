@@ -12,11 +12,14 @@ public final class Page {
      */
     public static final int PAGE_SIZE = 4096;
 
+    /** Physical trailer reserved for the durable page LSN. */
+    public static final int PAGE_LSN_TRAILER_SIZE = Long.BYTES;
+
     /**
      * Header haricinde kayıtların saklanabileceği alan.
      */
     public static final int PAYLOAD_SIZE =
-            PAGE_SIZE - PageHeader.HEADER_SIZE;
+            PAGE_SIZE - PageHeader.HEADER_SIZE - PAGE_LSN_TRAILER_SIZE;
 
     private final PageHeader header;
 
