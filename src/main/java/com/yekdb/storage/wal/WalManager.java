@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.LongFunction;
 
 /**
  * Binary fiziksel WAL dosyasinin yasam dongusunu ve kaliciligini yonetir.
@@ -36,6 +37,8 @@ public final class WalManager implements AutoCloseable {
 
     private long nextLsn;
 
+    private long durableLsn;
+
     private boolean repairedTornTailOnOpen;
 
     public WalManager(Path walPath) {
@@ -47,6 +50,7 @@ public final class WalManager implements AutoCloseable {
         this.writer = new WalWriter();
         this.reader = new WalReader();
         this.nextLsn = 1;
+        this.durableLsn = 0;
         this.repairedTornTailOnOpen = false;
     }
 
@@ -80,6 +84,7 @@ public final class WalManager implements AutoCloseable {
             repairedTornTailOnOpen = scanResult.tornTail();
             repairTornTail(scanResult);
             nextLsn = scanResult.lastLsn() + 1;
+            durableLsn = scanResult.lastLsn();
         } catch (IOException | RuntimeException exception) {
             closeAfterOpenFailure();
             throw exception;
@@ -99,6 +104,25 @@ public final class WalManager implements AutoCloseable {
                 WalRecordType.PAGE_UPDATE,
                 beforeImage,
                 afterImage
+        );
+    }
+
+    public synchronized long appendPageUpdate(
+            long transactionId,
+            int pageId,
+            byte[] beforeImage,
+            LongFunction<byte[]> afterImageFactory
+    ) throws IOException {
+        Objects.requireNonNull(
+                afterImageFactory,
+                "After-image factory cannot be null."
+        );
+        return append(
+                transactionId,
+                pageId,
+                WalRecordType.PAGE_UPDATE,
+                beforeImage,
+                afterImageFactory
         );
     }
 
@@ -152,6 +176,22 @@ public final class WalManager implements AutoCloseable {
     public synchronized void force() throws IOException {
         ensureOpen();
         channel.force(true);
+        durableLsn = Math.max(durableLsn, nextLsn - 1);
+    }
+
+    public synchronized void forceThrough(long lsn) throws IOException {
+        ensureOpen();
+        if (lsn < 0 || lsn >= nextLsn) {
+            throw new IllegalArgumentException("Unknown WAL LSN: " + lsn);
+        }
+        if (durableLsn < lsn) {
+            force();
+        }
+    }
+
+    public synchronized long getDurableLsn() {
+        ensureOpen();
+        return durableLsn;
     }
 
     /**
@@ -306,6 +346,7 @@ public final class WalManager implements AutoCloseable {
         );
         WalReader.ScanResult scan = reader.scan(channel);
         nextLsn = scan.lastLsn() + 1;
+        durableLsn = scan.lastLsn();
     }
 
     private long appendBoundary(
@@ -329,6 +370,23 @@ public final class WalManager implements AutoCloseable {
             byte[] afterImage
     ) throws IOException {
 
+        return append(
+                transactionId,
+                pageId,
+                type,
+                beforeImage,
+                ignored -> afterImage
+        );
+    }
+
+    private long append(
+            long transactionId,
+            int pageId,
+            WalRecordType type,
+            byte[] beforeImage,
+            LongFunction<byte[]> afterImageFactory
+    ) throws IOException {
+
         ensureOpen();
 
         try (FileLock ignored = channel.lock()) {
@@ -338,6 +396,10 @@ public final class WalManager implements AutoCloseable {
             long lsn = Math.max(
                     nextLsn,
                     scanResult.lastLsn() + 1
+            );
+            byte[] afterImage = Objects.requireNonNull(
+                    afterImageFactory.apply(lsn),
+                    "After image cannot be null."
             );
             WalRecord record = new WalRecord(
                     lsn,
@@ -360,6 +422,7 @@ public final class WalManager implements AutoCloseable {
             }
 
             channel.force(true);
+            durableLsn = lsn;
             nextLsn = lsn + 1;
             return lsn;
         }

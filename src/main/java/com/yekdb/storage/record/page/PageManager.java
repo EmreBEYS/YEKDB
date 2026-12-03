@@ -1,5 +1,6 @@
 package com.yekdb.storage.record.page;
 
+import com.yekdb.storage.buffer.BufferPoolManager;
 import com.yekdb.storage.file.DataFile;
 import com.yekdb.storage.file.DatabaseHeader;
 import com.yekdb.storage.wal.WalManager;
@@ -31,6 +32,8 @@ public final class PageManager {
 
     private final WalManager walManager;
 
+    private final BufferPoolManager bufferPoolManager;
+
     public PageManager(DataFile dataFile) {
         this(
                 dataFile,
@@ -55,6 +58,15 @@ public final class PageManager {
             PageSerializer pageSerializer,
             WalManager walManager
     ) {
+        this(dataFile, pageSerializer, walManager, 0);
+    }
+
+    public PageManager(
+            DataFile dataFile,
+            PageSerializer pageSerializer,
+            WalManager walManager,
+            int bufferPoolCapacity
+    ) {
         this.dataFile = Objects.requireNonNull(
                 dataFile,
                 "Data file cannot be null."
@@ -66,6 +78,24 @@ public final class PageManager {
         );
 
         this.walManager = walManager;
+        try {
+            this.bufferPoolManager = bufferPoolCapacity > 0
+                    ? new BufferPoolManager(
+                            this,
+                            pageSerializer,
+                            Objects.requireNonNull(
+                                    walManager,
+                                    "WAL manager is required by the buffer pool."
+                            ),
+                            bufferPoolCapacity
+                    )
+                    : null;
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Cannot initialize the buffer pool.",
+                    exception
+            );
+        }
     }
 
     /**
@@ -98,6 +128,13 @@ public final class PageManager {
                 "Page cannot be null."
         );
 
+        if (bufferPoolManager != null) {
+            return bufferPoolManager.writePage(
+                    transactionId,
+                    page
+            );
+        }
+
         ensureDataFileReady();
 
         int pageId = page.getHeader().getPageId();
@@ -113,9 +150,6 @@ public final class PageManager {
 
         boolean isNewPage =
                 pageId == pageCount;
-
-        byte[] pageBytes =
-                pageSerializer.serialize(page);
 
         long pageOffset =
                 calculatePageOffset(pageId);
@@ -135,28 +169,14 @@ public final class PageManager {
                     transactionId,
                     pageId,
                     beforeImage,
-                    pageBytes
+                    assignedLsn -> {
+                        page.getHeader().setPageLsn(assignedLsn);
+                        return pageSerializer.serialize(page);
+                    }
             );
         }
 
-        dataFile.write(
-                pageOffset,
-                pageBytes
-        );
-
-        /*
-         * Yeni bir fiziksel sayfa eklenmişse
-         * DatabaseHeader.totalPages güncellenir.
-         */
-        if (isNewPage) {
-
-            DatabaseHeader databaseHeader =
-                    readDatabaseHeader();
-
-            databaseHeader.incrementTotalPages();
-
-            writeDatabaseHeader(databaseHeader);
-        }
+        writePageToDisk(page);
 
         return lsn;
     }
@@ -164,6 +184,22 @@ public final class PageManager {
      * Belirtilen kimliğe sahip sayfayı veri dosyasından okur.
      */
     public Page readPage(int pageId) throws IOException {
+
+        if (bufferPoolManager != null) {
+            Page pinned = bufferPoolManager.pinPage(pageId);
+            try {
+                return pageSerializer.deserialize(
+                        pageSerializer.serialize(pinned)
+                );
+            } finally {
+                bufferPoolManager.unpinPage(pageId, false, 0);
+            }
+        }
+
+        return readPageFromDisk(pageId);
+    }
+
+    public Page readPageFromDisk(int pageId) throws IOException {
 
         validatePageId(pageId);
         ensureDataFileReady();
@@ -210,13 +246,24 @@ public final class PageManager {
         validatePageId(pageId);
         ensureDataFileReady();
 
-        return pageId < getPageCount();
+        return bufferPoolManager != null
+                ? bufferPoolManager.pageExists(pageId)
+                : pageId < getPhysicalPageCount();
     }
 
     /**
      * Veri dosyasında bulunan fiziksel sayfa sayısını döndürür.
      */
     public int getPageCount() throws IOException {
+
+        if (bufferPoolManager != null) {
+            return bufferPoolManager.getPageCount();
+        }
+
+        return getPhysicalPageCount();
+    }
+
+    public int getPhysicalPageCount() throws IOException {
 
         ensureDataFileReady();
 
@@ -280,7 +327,43 @@ public final class PageManager {
 
         ensureDataFileReady();
 
+        if (bufferPoolManager != null) {
+            bufferPoolManager.flushAll();
+        }
         dataFile.sync();
+    }
+
+    public void writePageToDisk(Page page) throws IOException {
+        Objects.requireNonNull(page, "Page cannot be null.");
+        ensureDataFileReady();
+        int pageId = page.getHeader().getPageId();
+        int pageCount = getPhysicalPageCount();
+        if (pageId > pageCount) {
+            throw new IllegalArgumentException(
+                    "Pages must be written sequentially. Expected page ID "
+                            + "at most " + pageCount
+                            + ", but received " + pageId + "."
+            );
+        }
+        boolean newPage = pageId == pageCount;
+        dataFile.write(
+                calculatePageOffset(pageId),
+                pageSerializer.serialize(page)
+        );
+        if (newPage) {
+            DatabaseHeader databaseHeader = readDatabaseHeader();
+            databaseHeader.incrementTotalPages();
+            writeDatabaseHeader(databaseHeader);
+        }
+    }
+
+    public BufferPoolManager getBufferPoolManager() {
+        if (bufferPoolManager == null) {
+            throw new IllegalStateException(
+                    "Page manager has no buffer pool."
+            );
+        }
+        return bufferPoolManager;
     }
 
     private void ensureDataFileReady() throws IOException {

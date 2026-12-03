@@ -10,6 +10,10 @@ import java.util.Objects;
  */
 public final class PageSerializer {
 
+    private static final long PAGE_LSN_MARKER = 0x594B000000000000L;
+
+    private static final long PAGE_LSN_MASK = 0x0000FFFFFFFFFFFFL;
+
     private static final ByteOrder BYTE_ORDER =
             ByteOrder.BIG_ENDIAN;
 
@@ -42,6 +46,7 @@ public final class PageSerializer {
         buffer.putInt(header.getNextPageId());
 
         buffer.put(page.getPayload());
+        buffer.putLong(encodePageLsn(header.getPageLsn()));
 
         return buffer.array();
     }
@@ -94,6 +99,11 @@ public final class PageSerializer {
 
         buffer.get(page.getPayload());
 
+        long encodedPageLsn = buffer.getLong();
+        if ((encodedPageLsn & ~PAGE_LSN_MASK) == PAGE_LSN_MARKER) {
+            header.setPageLsn(encodedPageLsn & PAGE_LSN_MASK);
+        }
+
         validatePage(page);
 
         return page;
@@ -132,5 +142,20 @@ public final class PageSerializer {
                     "A page containing records must have used bytes."
             );
         }
+
+        if (header.getPageLsn() > PAGE_LSN_MASK) {
+            throw new IllegalArgumentException(
+                    "Page LSN exceeds the physical page format."
+            );
+        }
+    }
+
+    private long encodePageLsn(long pageLsn) {
+        if (pageLsn < 0 || pageLsn > PAGE_LSN_MASK) {
+            throw new IllegalArgumentException(
+                    "Page LSN exceeds the physical page format."
+            );
+        }
+        return PAGE_LSN_MARKER | pageLsn;
     }
 }

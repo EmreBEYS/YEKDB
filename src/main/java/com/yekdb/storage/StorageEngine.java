@@ -1,5 +1,8 @@
 package com.yekdb.storage;
 
+import com.yekdb.storage.buffer.BufferPoolConfig;
+import com.yekdb.storage.buffer.BufferPoolManager;
+import com.yekdb.storage.buffer.BufferPoolStats;
 import com.yekdb.storage.checkpoint.CheckpointConfig;
 import com.yekdb.storage.checkpoint.CheckpointMetadata;
 import com.yekdb.storage.checkpoint.CheckpointMetadataStore;
@@ -51,6 +54,8 @@ public final class StorageEngine {
 
     private final CheckpointConfig checkpointConfig;
 
+    private final BufferPoolConfig bufferPoolConfig;
+
     private final CheckpointMetadataStore checkpointMetadataStore;
 
     private CrashRecoveryResult lastRecoveryResult;
@@ -69,13 +74,27 @@ public final class StorageEngine {
 
         this(
                 dataFilePath,
-                CheckpointConfig.fromSystemProperties()
+                CheckpointConfig.fromSystemProperties(),
+                BufferPoolConfig.fromSystemProperties()
         );
     }
 
     public StorageEngine(
             Path dataFilePath,
             CheckpointConfig checkpointConfig
+    ) {
+
+        this(
+                dataFilePath,
+                checkpointConfig,
+                BufferPoolConfig.fromSystemProperties()
+        );
+    }
+
+    public StorageEngine(
+            Path dataFilePath,
+            CheckpointConfig checkpointConfig,
+            BufferPoolConfig bufferPoolConfig
     ) {
 
         Objects.requireNonNull(
@@ -86,6 +105,11 @@ public final class StorageEngine {
         this.checkpointConfig = Objects.requireNonNull(
                 checkpointConfig,
                 "Checkpoint config cannot be null."
+        );
+
+        this.bufferPoolConfig = Objects.requireNonNull(
+                bufferPoolConfig,
+                "Buffer-pool config cannot be null."
         );
 
         this.dataFile = new DataFile(dataFilePath);
@@ -166,7 +190,8 @@ public final class StorageEngine {
             pageManager = new PageManager(
                     dataFile,
                     new PageSerializer(),
-                    walManager
+                    walManager,
+                    bufferPoolConfig.capacity()
             );
 
             validatePhysicalPageCount();
@@ -198,7 +223,11 @@ public final class StorageEngine {
 
         try {
             if (dataFile.isOpen()) {
-                dataFile.sync();
+                if (pageManager != null) {
+                    pageManager.sync();
+                } else {
+                    dataFile.sync();
+                }
             }
         } catch (IOException exception) {
             failure = exception;
@@ -289,6 +318,12 @@ public final class StorageEngine {
         );
 
         if (newPage) {
+            /*
+             * A new page extends the physical file immediately so legacy
+             * readers observe a valid sequential layout. Later updates stay
+             * dirty in the buffer pool until eviction/checkpoint/shutdown.
+             */
+            pageManager.getBufferPoolManager().flushPage(pageId);
             databaseHeader = readDatabaseHeader();
         }
 
@@ -375,6 +410,7 @@ public final class StorageEngine {
 
         long now = System.currentTimeMillis();
         databaseHeader.updateLastCheckpoint(now);
+        pageManager.sync();
         writeDatabaseHeader();
         dataFile.sync();
         dirtyPages.clear();
@@ -418,7 +454,11 @@ public final class StorageEngine {
 
         ensureInitialized();
 
-        return dataFile.size();
+        return DatabaseHeader.HEADER_SIZE
+                + Math.multiplyExact(
+                (long) pageManager.getPageCount(),
+                Page.PAGE_SIZE
+        );
     }
 
     public boolean isInitialized() {
@@ -437,6 +477,42 @@ public final class StorageEngine {
         ensureInitialized();
 
         return pageManager;
+    }
+
+    public BufferPoolManager getBufferPoolManager() {
+        ensureInitialized();
+        return pageManager.getBufferPoolManager();
+    }
+
+    public BufferPoolStats getBufferPoolStats() {
+        return getBufferPoolManager().snapshotStats();
+    }
+
+    public void resetBufferPoolStats() {
+        getBufferPoolManager().resetStats();
+    }
+
+    public Page pinPage(int pageId) throws IOException {
+        ensureInitialized();
+        return getBufferPoolManager().pinPage(pageId);
+    }
+
+    public void unpinPage(
+            int pageId,
+            boolean dirty,
+            long transactionId
+    ) throws IOException {
+        ensureInitialized();
+        getBufferPoolManager().unpinPage(
+                pageId,
+                dirty,
+                transactionId
+        );
+    }
+
+    public void flushPage(int pageId) throws IOException {
+        ensureInitialized();
+        getBufferPoolManager().flushPage(pageId);
     }
 
     public Path getDataFilePath() {

@@ -1295,7 +1295,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.17.jar
+java -jar target/yekdb-1.0.18.jar
 ```
 
 The default data directory is:
@@ -1314,7 +1314,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.17.jar
+     -jar target/yekdb-1.0.18.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -2462,6 +2462,12 @@ checkpoint metadata, checkpoint-aware recovery, and safe WAL retention. Corrupt 
 never blocks recovery: the engine falls back to the complete retained WAL. The measured checkpoint
 comparison is documented in `docs/Benchmarks/YEKDB_1.0.17_Checkpoint_Recovery.md`.
 
+Sprint 01-04 is released as `v1.0.18`. It integrates a fixed-capacity LRU buffer pool into the
+real page I/O path, adds pin/unpin and dirty-frame lifecycle management, persists page LSNs, and
+enforces WAL-before-data at eviction, page flush, checkpoint and shutdown. Runtime statistics expose
+cache hits/misses plus physical page reads/writes. The repeatable disk-access comparison is in
+`docs/Benchmarks/YEKDB_1.0.18_Buffer_Pool.md`.
+
 ## Roadmap
 
 ### Completed / Established
@@ -2536,6 +2542,9 @@ comparison is documented in `docs/Benchmarks/YEKDB_1.0.17_Checkpoint_Recovery.md
 - Bounded post-cleanup deadlock incident diagnostics
 - Runtime `EXPLAIN ANALYZE` query inspection
 - Physical WAL checkpoints, safe retention and checkpoint-aware recovery
+- Fixed-capacity LRU buffer pool, page pin/unpin and dirty-frame flushing
+- Persistent page LSN and WAL-before-data buffer eviction
+- Cache hit/miss and physical page-I/O metrics
 
 ### Post-V1 Directions
 
@@ -2549,8 +2558,6 @@ comparison is documented in `docs/Benchmarks/YEKDB_1.0.17_Checkpoint_Recovery.md
 - Extended `ALTER COLUMN` operations such as type/default changes
 - Further physical storage and free-space management
 - Persistent index storage / recovery improvements
-- Page-LSN persistence and finer-grained buffer-pool flushing
-- Buffer pool
 - Row/page-level locking and MVCC
 - Client/server architecture
 - Cost-based query planning, statistics, and optimization improvements

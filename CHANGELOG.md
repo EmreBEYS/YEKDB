@@ -2,6 +2,29 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.18] — 2026-12-03
+
+### Added
+
+- Fixed-capacity, thread-safe LRU buffer pool on the real `PageManager` I/O path.
+- Explicit page pin/unpin, dirty-frame tracking, page-level flush and all-pinned exhaustion errors.
+- Persistent page LSN trailers and a queryable durable-WAL boundary for WAL-before-data enforcement.
+- Cache hit/miss, physical page read/write, eviction and flush counters.
+- Eviction, all-pinned, concurrent pin/unpin, dirty-page persistence and recovery regression tests.
+
+### Changed
+
+- Existing pages remain cached and dirty until eviction, checkpoint or orderly shutdown; newly
+  allocated pages are materialized immediately to preserve the sequential file contract.
+- Checkpoints flush dirty buffer frames only after their page LSN is durable in the WAL.
+- Core, CLI, launcher, packaging defaults and release automation are aligned to `1.0.18`.
+
+### Measured
+
+- A repeatable 10,000-read workload over an eight-page working set reduced physical page reads
+  from the uncached baseline of 10,000 to 8, with 9,992 cache hits and a 99.92% hit ratio. See
+  `docs/Benchmarks/YEKDB_1.0.18_Buffer_Pool.md`.
+
 ## [1.0.17] — 2026-12-02
 
 ### Added
