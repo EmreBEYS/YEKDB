@@ -99,7 +99,13 @@ final class TableMutationExecutionSupport {
         try {
             storageEngine.initialize();
 
-            RecordManager recordManager = createRecordManager(storageEngine);
+            boolean activeTransaction = transactionManager != null
+                    && transactionManager.hasActiveTransaction();
+            RecordManager recordManager = new RecordManager(
+                    storageEngine.getPageManager(),
+                    PageType.DATA,
+                    !activeTransaction
+            );
             Record insertedRecord = insertExecutor.execute(
                     table,
                     command,

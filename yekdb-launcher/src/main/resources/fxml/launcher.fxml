@@ -14,14 +14,14 @@
                 </ImageView>
                 <VBox spacing="-2"><Label text="YEKDB" styleClass="brand-name"/><Label text="LAUNCHER" styleClass="brand-caption"/></VBox>
             </HBox>
-            <Label text="YÖNETİM" styleClass="nav-caption"/>
-            <Button text="⌂   Ana Sayfa" onAction="#showHome" maxWidth="Infinity" styleClass="nav-button"/>
-            <Button text="↻   Sürümler" onAction="#showReleases" maxWidth="Infinity" styleClass="nav-button"/>
-            <Button text="⚙   Ayarlar" onAction="#showSettings" maxWidth="Infinity" styleClass="nav-button"/>
-            <Button text="☷   Loglar" onAction="#showLogs" maxWidth="Infinity" styleClass="nav-button"/>
+            <Label text="%nav.management" styleClass="nav-caption"/>
+            <Button text="%nav.home" onAction="#showHome" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button text="%nav.releases" onAction="#showReleases" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button text="%nav.settings" onAction="#showSettings" maxWidth="Infinity" styleClass="nav-button"/>
+            <Button text="%nav.logs" onAction="#showLogs" maxWidth="Infinity" styleClass="nav-button"/>
             <Region VBox.vgrow="ALWAYS"/>
             <VBox spacing="6" styleClass="sidebar-footer">
-                <Label text="YEKDB 1.0.18" styleClass="footer-version"/>
+                <Label text="YEKDB 1.0.19" styleClass="footer-version"/>
                 <Label text="Java database platform" styleClass="muted"/>
             </VBox>
         </VBox>
@@ -30,9 +30,9 @@
         <StackPane styleClass="content-host">
             <VBox fx:id="homePage" spacing="22">
                 <HBox alignment="CENTER_LEFT" spacing="10">
-                    <VBox spacing="4"><Label text="Ana Sayfa" styleClass="page-title"/><Label text="Veritabanı ortamını tek noktadan yönet." styleClass="page-subtitle"/></VBox>
+                    <VBox spacing="4"><Label text="%home.title" styleClass="page-title"/><Label text="%home.subtitle" styleClass="page-subtitle"/></VBox>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Button fx:id="checkButton" text="Güncellemeleri Kontrol Et" onAction="#checkForUpdates" styleClass="ghost-button"/>
+                    <Button fx:id="checkButton" text="%home.check" onAction="#checkForUpdates" styleClass="ghost-button"/>
                 </HBox>
                 <VBox spacing="18" styleClass="hero-card">
                     <HBox alignment="CENTER_LEFT"><Label text="YEKDB DATABASE ENGINE" styleClass="eyebrow"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="updateBadge" text="KONTROL EDİLİYOR" styleClass="status-badge"/></HBox>
@@ -52,7 +52,7 @@
             </VBox>
 
             <VBox fx:id="releasesPage" visible="false" managed="false" spacing="22">
-                <VBox spacing="4"><Label text="Sürümler" styleClass="page-title"/><Label text="En yeni YEKDB paketi ve sürüm notları." styleClass="page-subtitle"/></VBox>
+                <VBox spacing="4"><Label text="%releases.title" styleClass="page-title"/><Label text="%releases.subtitle" styleClass="page-subtitle"/></VBox>
                 <VBox spacing="14" styleClass="panel-card">
                     <HBox alignment="CENTER_LEFT"><VBox spacing="4"><Label text="SON GITHUB RELEASE" styleClass="card-label"/><Label fx:id="releaseDateLabel" text="—" styleClass="release-date"/></VBox><Region HBox.hgrow="ALWAYS"/><Button text="Yenile" onAction="#checkForUpdates" styleClass="ghost-button"/></HBox>
                     <Separator/>
@@ -62,8 +62,12 @@
             </VBox>
 
             <VBox fx:id="settingsPage" visible="false" managed="false" spacing="22">
-                <VBox spacing="4"><Label text="Ayarlar" styleClass="page-title"/><Label text="Launcher çalışma bilgileri." styleClass="page-subtitle"/></VBox>
+                <VBox spacing="4"><Label text="%settings.title" styleClass="page-title"/><Label text="%settings.subtitle" styleClass="page-subtitle"/></VBox>
                 <VBox spacing="18" styleClass="panel-card">
+                    <Label text="%settings.language" styleClass="section-title"/>
+                    <ComboBox fx:id="languageChoice" maxWidth="Infinity" promptText="%settings.language.prompt"/>
+                    <Label text="%settings.language.hint" wrapText="true" styleClass="setting-copy"/>
+                    <Separator/>
                     <Label text="Güncelleme Kaynağı" styleClass="section-title"/>
                     <Label text="github.com/EmreBEYS/YEKDB • Latest Release" styleClass="setting-value"/>
                     <Separator/>

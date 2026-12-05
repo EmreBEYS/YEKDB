@@ -1295,7 +1295,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.18.jar
+java -jar target/yekdb-1.0.19.jar
 ```
 
 The default data directory is:
@@ -1314,7 +1314,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.18.jar
+     -jar target/yekdb-1.0.19.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -2467,6 +2467,20 @@ real page I/O path, adds pin/unpin and dirty-frame lifecycle management, persist
 enforces WAL-before-data at eviction, page flush, checkpoint and shutdown. Runtime statistics expose
 cache hits/misses plus physical page reads/writes. The repeatable disk-access comparison is in
 `docs/Benchmarks/YEKDB_1.0.18_Buffer_Pool.md`.
+
+### Sprint 01-05 — Free space and page lifecycle
+
+Sprint 01-05 is prepared as `v1.0.19`. Deleted row slots are reused, the engine exposes a derived
+free-space map and logically empty pages, and `VACUUM table_name` safely removes tombstone payloads
+without moving active records or changing page/slot IDs. VACUUM is intentionally table-scoped,
+cannot run inside an active transaction and does not truncate the physical file in this first
+release; reclaimed capacity is reused by later inserts.
+
+Windows setup and launcher settings support Turkish, English, German and Russian. The persisted
+per-user choice is shared with the SQL terminal and can be overridden with
+`-Dyekdb.language=tr|en|de|ru`. A standalone engine without a saved preference defaults to English. See
+`docs/Design/YEKDB_01-05_Free_Space_and_Page_Lifecycle.md` and
+`docs/Releases/YEKDB_1.0.19_Release_Notes.md`.
 
 ## Roadmap
 

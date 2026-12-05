@@ -2,6 +2,28 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.19] — 2026-12-05
+
+### Added
+
+- Derived free-space map with reclaimable tombstone bytes and logically empty page detection.
+- Deleted-slot reuse for autocommit inserts, with transaction-aware reuse suppression for safe rollback.
+- Slot-preserving `VACUUM table_name` that reclaims deleted payload bytes through the normal WAL path.
+- Turkish, English, German and Russian resource bundles shared by setup, launcher preferences and the SQL terminal.
+- Storage growth, slot stability, empty-page, VACUUM SQL and active-transaction safety tests.
+
+### Changed
+
+- Windows setup now asks for a language and persists it in the per-user YEKDB state directory.
+- Launcher settings allow the language to be changed after installation; unsupported system locales default to English.
+- Core, CLI, launcher and packaging defaults are aligned to `1.0.19`.
+
+### Safety
+
+- VACUUM never relocates active rows or changes page/slot IDs, so existing index pointers remain valid.
+- VACUUM is table-scoped and rejected inside active transactions.
+- The on-disk page format is unchanged; free-space metadata is rebuilt from durable pages.
+
 ## [1.0.18] — 2026-12-03
 
 ### Added
