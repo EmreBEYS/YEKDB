@@ -10,12 +10,15 @@ import com.yekdb.launcher.service.WindowsUpdateService;
 import com.yekdb.launcher.service.MacUpdateService;
 import com.yekdb.launcher.service.YekdbRunnerService;
 import com.yekdb.launcher.util.AppLog;
+import com.yekdb.launcher.i18n.LanguagePreferences;
+import com.yekdb.launcher.i18n.SupportedLanguage;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.ComboBox;
 import javafx.scene.layout.VBox;
 
 import java.nio.file.Path;
@@ -23,6 +26,7 @@ import java.awt.Desktop;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CompletableFuture;
+import java.util.ResourceBundle;
 
 public final class LauncherController {
     @FXML private Label statusLabel;
@@ -41,6 +45,8 @@ public final class LauncherController {
     @FXML private VBox releasesPage;
     @FXML private VBox settingsPage;
     @FXML private VBox logsPage;
+    @FXML private ComboBox<SupportedLanguage> languageChoice;
+    @FXML private ResourceBundle resources;
 
     private final LauncherConfig config = LauncherConfig.load();
     private final VersionService versions = new VersionService();
@@ -51,6 +57,14 @@ public final class LauncherController {
 
     @FXML
     private void initialize() {
+        languageChoice.getItems().setAll(SupportedLanguage.values());
+        languageChoice.setValue(LanguagePreferences.load());
+        languageChoice.valueProperty().addListener((observable, previous, selected) -> {
+            if (selected != null && selected != previous) {
+                LanguagePreferences.save(selected);
+                activityLabel.setText(resources.getString("settings.language.saved"));
+            }
+        });
         try {
             new BundledRuntimeService(config).installIfMissing();
         } catch (Exception exception) {

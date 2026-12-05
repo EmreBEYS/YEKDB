@@ -74,6 +74,16 @@ final class ManagementCommandParser {
             return new CheckpointCommand();
         }
 
+        if (upperSql.startsWith("VACUUM ")) {
+            String tableName = extractValueAfterKeyword(sql, "VACUUM");
+            if (tableName.contains(" ")) {
+                throw new QueryExecutionException(
+                        "VACUUM must use 'VACUUM table_name' syntax."
+                );
+            }
+            return new VacuumCommand(tableName);
+        }
+
         if (upperSql.startsWith("CREATE DATABASE ")) {
             return new CreateDatabaseCommand(
                     extractValueAfterKeyword(sql, "CREATE DATABASE")

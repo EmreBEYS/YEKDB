@@ -1,5 +1,7 @@
 package com.yekdb.cli.terminal;
 
+import com.yekdb.i18n.Messages;
+
 import com.yekdb.cli.command.TerminalCommand;
 import com.yekdb.cli.command.TerminalCommandParser;
 import com.yekdb.cli.command.TerminalCommandType;
@@ -853,7 +855,7 @@ public final class InteractiveSqlTerminal {
         session.stop();
 
         output.println(
-                "Bye."
+                Messages.get("terminal.bye")
         );
     }
 
@@ -863,16 +865,16 @@ public final class InteractiveSqlTerminal {
     private void printWelcome() {
 
         output.println(
-                "YEKDB Interactive SQL Terminal "
+                Messages.get("terminal.title") + " "
                         + VersionCommand.VERSION
         );
 
         output.println(
-                "Enter SQL statements terminated with ';'."
+                Messages.get("terminal.sql_hint")
         );
 
         output.println(
-                "Type \\help for terminal commands."
+                Messages.get("terminal.help_hint")
         );
 
         output.println();

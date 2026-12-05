@@ -12,6 +12,11 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
         <TextBlock Text="YEKDB KURULUMU" Foreground="#C084FC" FontSize="12" FontWeight="Bold"/>
         <TextBlock Text="Launcher ve Database Engine" FontSize="28" FontWeight="Bold" Margin="0,10,0,8"/>
         <TextBlock Text="Bu yükleyici YEKDB Launcher ile YEKDB veritabanı çekirdeğini birlikte kurar." Foreground="#B8AFBF" TextWrapping="Wrap" FontSize="14" Margin="0,0,0,26"/>
+        <TextBlock Text="Dil / Language / Sprache / Язык" FontWeight="SemiBold" Margin="0,0,0,7"/>
+        <ComboBox Name="LanguageChoice" Height="34" Margin="0,0,0,14" SelectedIndex="0">
+          <ComboBoxItem Content="Türkçe" Tag="tr"/><ComboBoxItem Content="English" Tag="en"/>
+          <ComboBoxItem Content="Deutsch" Tag="de"/><ComboBoxItem Content="Русский" Tag="ru"/>
+        </ComboBox>
         <TextBlock Text="Kurulum konumu (YEKDB klasörü otomatik oluşturulur)" FontWeight="SemiBold" Margin="0,0,0,7"/>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <TextBox Name="InstallPath" Height="34" Padding="8" Background="#17131E" Foreground="White" BorderBrush="#49365E"/>
@@ -35,6 +40,17 @@ $installPath = $window.FindName('InstallPath'); $browseButton = $window.FindName
 $installButton = $window.FindName('InstallButton'); $cancelButton = $window.FindName('CancelButton')
 $desktopShortcut = $window.FindName('DesktopShortcut'); $progress = $window.FindName('Progress')
 $status = $window.FindName('Status'); $banner = $window.FindName('Banner')
+$languageChoice = $window.FindName('LanguageChoice')
+$languagePreference = Join-Path $env:LOCALAPPDATA 'YEKDB\language.properties'
+if (Test-Path -LiteralPath $languagePreference) {
+    $savedLanguage = ([regex]::Match((Get-Content -Raw -LiteralPath $languagePreference), '(?m)^language=(tr|en|de|ru)\s*$')).Groups[1].Value
+} else {
+    $savedLanguage = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName
+}
+if ($savedLanguage -notin @('tr', 'en', 'de', 'ru')) { $savedLanguage = 'en' }
+for ($index = 0; $index -lt $languageChoice.Items.Count; $index++) {
+    if ($languageChoice.Items[$index].Tag -eq $savedLanguage) { $languageChoice.SelectedIndex = $index; break }
+}
 $existingInstall = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YEKDB' -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
 $installPath.Text = if ($existingInstall -and (Test-Path -LiteralPath $existingInstall)) { $existingInstall } else { Join-Path $env:LOCALAPPDATA 'Programs\YEKDB' }
 $banner.Source = New-Object Windows.Media.Imaging.BitmapImage([Uri](Join-Path $PSScriptRoot 'installer-banner.png'))
@@ -60,6 +76,9 @@ $installButton.Add_Click({
     $rollbackRestored = $false
     try {
         $requestedDestination = $installPath.Text.Trim()
+        $selectedLanguage = [string]$languageChoice.SelectedItem.Tag
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $languagePreference) | Out-Null
+        Set-Content -LiteralPath $languagePreference -Value "language=$selectedLanguage" -Encoding ASCII
         if ([string]::IsNullOrWhiteSpace($requestedDestination)) { throw 'Kurulum klasörü boş olamaz.' }
         $fullDestination = [IO.Path]::GetFullPath($requestedDestination)
         $destination = $fullDestination.TrimEnd('\')
@@ -141,7 +160,7 @@ $installButton.Add_Click({
         }
 
         $configFile = Join-Path $destination 'app\YEKDB Launcher.cfg'
-        $version = '1.0.18'
+        $version = '1.0.19'
         if (Test-Path -LiteralPath $configFile) {
             $versionMatch = [regex]::Match((Get-Content -Raw -LiteralPath $configFile), 'jpackage\.app-version=([^\r\n]+)')
             if ($versionMatch.Success) { $version = $versionMatch.Groups[1].Value.Trim() }

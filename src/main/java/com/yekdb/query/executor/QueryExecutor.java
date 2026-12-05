@@ -40,6 +40,7 @@ import com.yekdb.query.command.ShowTriggersCommand;
 import com.yekdb.query.command.ShowViewsCommand;
 import com.yekdb.query.command.UpdateCommand;
 import com.yekdb.query.command.UseDatabaseCommand;
+import com.yekdb.query.command.VacuumCommand;
 import com.yekdb.query.datasource.InMemoryQueryDataSource;
 import com.yekdb.query.datasource.QueryDataSource;
 import com.yekdb.query.datasource.StorageQueryDataSource;
@@ -54,6 +55,9 @@ import com.yekdb.procedure.ProcedureMetadata;
 import com.yekdb.procedure.ProcedureCatalog;
 import com.yekdb.procedure.exception.ProcedureNotFoundException;
 import com.yekdb.storage.record.Row;
+import com.yekdb.storage.record.RecordManager;
+import com.yekdb.storage.record.VacuumResult;
+import com.yekdb.storage.record.page.PageType;
 import com.yekdb.storage.StorageEngine;
 import com.yekdb.storage.table.Column;
 import com.yekdb.storage.table.DataType;
@@ -668,6 +672,10 @@ public final class QueryExecutor implements AutoCloseable {
                 return executeCheckpoint();
             }
 
+            if (command instanceof VacuumCommand value) {
+                return executeVacuum(value);
+            }
+
             if (command
                     instanceof CommitTransactionCommand value) {
 
@@ -993,7 +1001,8 @@ public final class QueryExecutor implements AutoCloseable {
                 || command instanceof CreateTriggerCommand
                 || command instanceof DropTriggerCommand
                 || command instanceof CreateProcedureCommand
-                || command instanceof DropProcedureCommand;
+                || command instanceof DropProcedureCommand
+                || command instanceof VacuumCommand;
     }
 
 
@@ -1064,6 +1073,10 @@ public final class QueryExecutor implements AutoCloseable {
 
         if (command instanceof CheckpointCommand) {
             return "CHECKPOINT";
+        }
+
+        if (command instanceof VacuumCommand) {
+            return "VACUUM";
         }
 
         if (command instanceof BeginTransactionCommand) {
@@ -1482,6 +1495,62 @@ public final class QueryExecutor implements AutoCloseable {
                         + checkpointed
                         + " data file(s)."
         );
+    }
+
+    /**
+     * Reclaims deleted row payloads while preserving all active rows and
+     * physical page/slot IDs. Table-scoped execution keeps the initial
+     * VACUUM surface deliberately narrow and auditable.
+     */
+    private ExecuteResult executeVacuum(VacuumCommand command) {
+        TableManager activeTableManager = requireTableManager();
+        Table table = activeTableManager.getTable(command.getTableName());
+        Path dataFile = activeTableManager.getDatabaseDirectory().resolve(
+                table.getTableName().toLowerCase(Locale.ROOT) + ".data"
+        );
+
+        if (Files.notExists(dataFile)) {
+            return ExecuteResult.success(
+                    "VACUUM completed for table '" + table.getTableName()
+                            + "'. The table has no data file yet."
+            );
+        }
+
+        StorageEngine storageEngine = new StorageEngine(dataFile);
+        try {
+            storageEngine.initialize();
+            RecordManager recordManager = new RecordManager(
+                    storageEngine.getPageManager(),
+                    PageType.DATA,
+                    false
+            );
+            VacuumResult result = recordManager.vacuum();
+            storageEngine.checkpoint();
+            return ExecuteResult.success(
+                    "VACUUM completed for table '" + table.getTableName()
+                            + "'. Reclaimed " + result.reclaimedBytes()
+                            + " byte(s) from " + result.compactedRecords()
+                            + " deleted record(s); " + result.emptyPages()
+                            + " empty page(s) are reusable."
+            );
+        } catch (IOException exception) {
+            throw new QueryExecutionException(
+                    "VACUUM failed for table: " + table.getTableName(),
+                    exception
+            );
+        } finally {
+            if (storageEngine.isInitialized()) {
+                try {
+                    storageEngine.shutdown();
+                } catch (IOException exception) {
+                    throw new QueryExecutionException(
+                            "VACUUM could not close table storage safely: "
+                                    + table.getTableName(),
+                            exception
+                    );
+                }
+            }
+        }
     }
 
     /**

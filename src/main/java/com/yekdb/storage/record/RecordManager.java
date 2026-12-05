@@ -39,6 +39,7 @@ public final class RecordManager {
     private final PageManager pageManager;
     private final PageType recordPageType;
     private final AtomicLong nextRecordId;
+    private final boolean reuseDeletedSlots;
 
     /**
      * Fiziksel PageManager bağlantısıyla RecordManager oluşturur.
@@ -51,6 +52,20 @@ public final class RecordManager {
             PageType recordPageType
     ) throws IOException {
 
+        this(pageManager, recordPageType, true);
+    }
+
+    /**
+     * Creates a record manager with explicit tombstone reuse control.
+     * Reuse can be disabled by transaction-aware callers so rollback can
+     * still resolve the original logical record ID.
+     */
+    public RecordManager(
+            PageManager pageManager,
+            PageType recordPageType,
+            boolean reuseDeletedSlots
+    ) throws IOException {
+
         this.pageManager = Objects.requireNonNull(
                 pageManager,
                 "Page manager cannot be null."
@@ -60,6 +75,7 @@ public final class RecordManager {
                 recordPageType,
                 "Record page type cannot be null."
         );
+        this.reuseDeletedSlots = reuseDeletedSlots;
 
         this.nextRecordId = new AtomicLong(
                 calculateNextRecordId()
@@ -140,9 +156,24 @@ public final class RecordManager {
             );
         }
 
-        Page targetPage = findPageWithEnoughSpace(
-                recordBytes.length
-        );
+        RecordLocation reusableLocation = reuseDeletedSlots
+                ? findReusableDeletedLocation(recordBytes.length)
+                : null;
+
+        if (reusableLocation != null) {
+            replaceRecordInPage(reusableLocation, recordBytes);
+            pageManager.writePage(reusableLocation.page());
+            pageManager.sync();
+            return new RecordLocation(
+                    reusableLocation.page(),
+                    reusableLocation.offset(),
+                    recordBytes.length,
+                    reusableLocation.slotId(),
+                    record
+            );
+        }
+
+        Page targetPage = findPageWithEnoughSpace(recordBytes.length);
 
         int slotId =
                 targetPage.getHeader().getRecordCount();
@@ -785,6 +816,130 @@ public final class RecordManager {
      */
     public long getNextRecordId() {
         return nextRecordId.get();
+    }
+
+    /** Rebuilds the free-space map from durable page contents. */
+    public synchronized FreeSpaceMap getFreeSpaceMap() throws IOException {
+        List<PageSpaceInfo> pages = new ArrayList<>();
+        int pageCount = pageManager.getPageCount();
+        for (int pageId = 0; pageId < pageCount; pageId++) {
+            Page page = pageManager.readPage(pageId);
+            if (page.getHeader().getPageType() != recordPageType) {
+                continue;
+            }
+            int active = 0;
+            int deleted = 0;
+            int reclaimable = 0;
+            int offset = 0;
+            while (offset < page.getHeader().getUsedBytes()) {
+                int size = calculateRecordSize(page, offset);
+                Record record = RecordSerializer.deserialize(
+                        Arrays.copyOfRange(page.getPayload(), offset, offset + size)
+                );
+                if (record.isDeleted()) {
+                    deleted++;
+                    reclaimable += Math.max(0, size - RecordSerializer.HEADER_SIZE);
+                } else {
+                    active++;
+                }
+                offset += size;
+            }
+            pages.add(new PageSpaceInfo(
+                    pageId,
+                    page.getFreeSpace(),
+                    reclaimable,
+                    active,
+                    deleted
+            ));
+        }
+        return new FreeSpaceMap(pages);
+    }
+
+    /** Returns record pages that contain no active rows. */
+    public synchronized List<Integer> getEmptyPageIds() throws IOException {
+        return getFreeSpaceMap().emptyPages();
+    }
+
+    /**
+     * Safely compacts tombstones without changing page or slot IDs.
+     * Active records are never moved; only deleted payload bytes are removed.
+     * Each modified page follows the normal WAL and sync path.
+     */
+    public synchronized VacuumResult vacuum() throws IOException {
+        int pageCount = pageManager.getPageCount();
+        int scanned = 0;
+        int empty = 0;
+        int compacted = 0;
+        long reclaimed = 0;
+
+        for (int pageId = 0; pageId < pageCount; pageId++) {
+            Page page = pageManager.readPage(pageId);
+            if (page.getHeader().getPageType() != recordPageType) {
+                continue;
+            }
+            scanned++;
+            List<RecordLocation> deletedLocations = new ArrayList<>();
+            int offset = 0;
+            int slotId = 0;
+            int active = 0;
+            while (offset < page.getHeader().getUsedBytes()) {
+                int size = calculateRecordSize(page, offset);
+                Record record = RecordSerializer.deserialize(
+                        Arrays.copyOfRange(page.getPayload(), offset, offset + size)
+                );
+                if (record.isDeleted()) {
+                    deletedLocations.add(new RecordLocation(page, offset, size, slotId, record));
+                } else {
+                    active++;
+                }
+                offset += size;
+                slotId++;
+            }
+            if (active == 0) {
+                empty++;
+            }
+
+            for (int index = deletedLocations.size() - 1; index >= 0; index--) {
+                RecordLocation location = deletedLocations.get(index);
+                int bytes = location.serializedSize() - RecordSerializer.HEADER_SIZE;
+                if (bytes <= 0) {
+                    continue;
+                }
+                Record tombstone = new Record(location.record().getRecordId(), new byte[0]);
+                tombstone.markAsDeleted();
+                replaceRecordInPage(location, RecordSerializer.serialize(tombstone));
+                compacted++;
+                reclaimed += bytes;
+            }
+            if (!deletedLocations.isEmpty()) {
+                pageManager.writePage(page);
+            }
+        }
+        pageManager.sync();
+        return new VacuumResult(scanned, empty, compacted, reclaimed);
+    }
+
+    private RecordLocation findReusableDeletedLocation(int requiredBytes)
+            throws IOException {
+        for (int pageId : getFreeSpaceMap().candidatePages(requiredBytes)) {
+            Page page = pageManager.readPage(pageId);
+            int offset = 0;
+            int slotId = 0;
+            while (offset < page.getHeader().getUsedBytes()) {
+                int size = calculateRecordSize(page, offset);
+                Record record = RecordSerializer.deserialize(
+                        Arrays.copyOfRange(page.getPayload(), offset, offset + size)
+                );
+                if (record.isDeleted()
+                        && page.getHeader().getUsedBytes() - size + requiredBytes
+                        <= Page.PAYLOAD_SIZE) {
+                    return new RecordLocation(page, offset, size, slotId, record);
+                }
+                offset += size;
+                slotId++;
+            }
+        }
+        return null;
     }
 
     /**
