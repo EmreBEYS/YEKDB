@@ -45,6 +45,8 @@ public class Index<K extends Comparable<K>>
      */
     private BPlusTree<K> tree;
 
+    private transient Runnable mutationListener;
+
     public Index(IndexMetadata metadata) {
 
         validateMetadata(metadata);
@@ -80,6 +82,8 @@ public class Index<K extends Comparable<K>>
                 key,
                 pointer
         );
+
+        notifyMutation();
     }
 
     /**
@@ -235,7 +239,11 @@ public class Index<K extends Comparable<K>>
 
         validateKey(key);
 
-        return tree.delete(key);
+        boolean removed = tree.delete(key);
+        if (removed) {
+            notifyMutation();
+        }
+        return removed;
     }
 
     /**
@@ -249,10 +257,14 @@ public class Index<K extends Comparable<K>>
         validateKey(key);
         validatePointer(pointer);
 
-        return tree.delete(
+        boolean removed = tree.delete(
                 key,
                 pointer
         );
+        if (removed) {
+            notifyMutation();
+        }
+        return removed;
     }
 
     /**
@@ -317,6 +329,8 @@ public class Index<K extends Comparable<K>>
                 newPointer
         );
 
+        notifyMutation();
+
         return true;
     }
 
@@ -344,6 +358,7 @@ public class Index<K extends Comparable<K>>
         tree = new BPlusTree<>(
                 tree.getOrder()
         );
+        notifyMutation();
     }
 
     /**
@@ -395,6 +410,21 @@ public class Index<K extends Comparable<K>>
      */
     public int getTreeOrder() {
         return tree.getOrder();
+    }
+
+    /** Kalici butunluk denetimi icin salt-okunur root erisimi. */
+    public BPlusTreeNode<K> getTreeRoot() {
+        return tree.getRoot();
+    }
+
+    void setMutationListener(Runnable mutationListener) {
+        this.mutationListener = mutationListener;
+    }
+
+    private void notifyMutation() {
+        if (mutationListener != null) {
+            mutationListener.run();
+        }
     }
 
     /**

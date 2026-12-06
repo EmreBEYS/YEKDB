@@ -1295,7 +1295,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.19.jar
+java -jar target/yekdb-1.0.20.jar
 ```
 
 The default data directory is:
@@ -1314,7 +1314,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.19.jar
+     -jar target/yekdb-1.0.20.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -2481,6 +2481,19 @@ per-user choice is shared with the SQL terminal and can be overridden with
 `-Dyekdb.language=tr|en|de|ru`. A standalone engine without a saved preference defaults to English. See
 `docs/Design/YEKDB_01-05_Free_Space_and_Page_Lifecycle.md` and
 `docs/Releases/YEKDB_1.0.19_Release_Notes.md`.
+
+### Sprint 01-06 — Persistent B+ Tree indexes
+
+Sprint 01-06 targets `v1.0.20`. B+ Tree catalogs survive clean restarts in a dedicated,
+checksummed index file whose header records the root page and generation. Structural split and
+merge generations are written to an index WAL before the page image is atomically published.
+Startup replays an interrupted publication idempotently and rejects corrupt metadata, page chains
+or checksums instead of silently rebuilding an index.
+
+`USE DATABASE` now loads the durable catalog after table recovery. Physical page and logical tree
+integrity can be checked through `IndexManager.verifyPersistentIntegrity()`. See
+`docs/Design/YEKDB_01-06_Persistent_B_Plus_Tree_Indexes.md` and
+`docs/Releases/YEKDB_1.0.20_Release_Notes.md`.
 
 ## Roadmap
 
