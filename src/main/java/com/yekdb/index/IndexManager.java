@@ -3,9 +3,12 @@ package com.yekdb.index;
 import com.yekdb.index.exception.DuplicateIndexException;
 import com.yekdb.index.exception.IndexNotFoundException;
 import com.yekdb.index.exception.InvalidIndexException;
+import com.yekdb.index.persistence.IndexIntegrityReport;
+import com.yekdb.index.persistence.PersistentIndexStore;
 import com.yekdb.storage.record.RecordId;
 
 import java.io.Serializable;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -40,6 +43,10 @@ public class IndexManager implements Serializable {
      */
     private final Map<String, Index<?>> indexes;
 
+    private transient PersistentIndexStore persistentStore;
+
+    private transient boolean persistenceSuspended;
+
     public IndexManager() {
 
         this.indexIdGenerator =
@@ -47,6 +54,18 @@ public class IndexManager implements Serializable {
 
         this.indexes =
                 new LinkedHashMap<>();
+    }
+
+    /** Veritabani dizinine bagli kalici indeks katalogunu acar. */
+    public IndexManager(Path databasePath) {
+        this();
+        persistentStore = new PersistentIndexStore(databasePath);
+        IndexManager restored = persistentStore.load();
+        if (restored != null) {
+            indexes.putAll(restored.indexes);
+            indexIdGenerator.set(restored.indexIdGenerator.get());
+        }
+        attachMutationListeners();
     }
 
     /**
@@ -115,6 +134,9 @@ public class IndexManager implements Serializable {
                 index
         );
 
+        attachMutationListener(index);
+        persist();
+
         return index;
     }
 
@@ -157,6 +179,8 @@ public class IndexManager implements Serializable {
                 index
         );
 
+        attachMutationListener(index);
+
         indexIdGenerator.updateAndGet(
                 current ->
                         Math.max(
@@ -164,6 +188,8 @@ public class IndexManager implements Serializable {
                                 metadata.getIndexId() + 1
                         )
         );
+
+        persist();
 
         return index;
     }
@@ -191,6 +217,8 @@ public class IndexManager implements Serializable {
                             + normalizedIndexName
             );
         }
+
+        persist();
 
         return removedIndex;
     }
@@ -531,6 +559,7 @@ public class IndexManager implements Serializable {
      */
     public void clear() {
         indexes.clear();
+        persist();
     }
 
     /**
@@ -579,7 +608,56 @@ public class IndexManager implements Serializable {
             indexes.remove(indexName);
         }
 
+        if (!indexNamesToRemove.isEmpty()) {
+            persist();
+        }
+
         return indexNamesToRemove.size();
+    }
+
+    /** Disk sayfalari, root metadata ve B+ Tree siralamasini denetler. */
+    public IndexIntegrityReport verifyPersistentIntegrity() {
+        if (persistentStore == null) {
+            long keys = indexes.values().stream().mapToLong(Index::size).sum();
+            long pointers = indexes.values().stream().mapToLong(Index::pointerCount).sum();
+            return new IndexIntegrityReport(0, 0, size(), keys, pointers);
+        }
+        return persistentStore.verifyIntegrity();
+    }
+
+    public Path getPersistentIndexPath() {
+        return persistentStore == null ? null : persistentStore.getIndexPath();
+    }
+
+    public Path getPersistentWalPath() {
+        return persistentStore == null ? null : persistentStore.getWalPath();
+    }
+
+    public void checkpoint() {
+        if (persistentStore != null) {
+            persistentStore.checkpoint();
+        }
+    }
+
+    private void attachMutationListeners() {
+        for (Index<?> index : indexes.values()) {
+            attachMutationListener(index);
+        }
+    }
+
+    private void attachMutationListener(Index<?> index) {
+        index.setMutationListener(this::persist);
+    }
+
+    private void persist() {
+        if (persistentStore != null && !persistenceSuspended) {
+            persistenceSuspended = true;
+            try {
+                persistentStore.save(this);
+            } finally {
+                persistenceSuspended = false;
+            }
+        }
     }
 
     @Override

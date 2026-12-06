@@ -1482,6 +1482,8 @@ public final class QueryExecutor implements AutoCloseable {
                     }
                 }
             }
+
+            indexManager.checkpoint();
         } catch (IOException exception) {
             throw new QueryExecutionException(
                     "CHECKPOINT failed for database: "
@@ -1612,7 +1614,9 @@ public final class QueryExecutor implements AutoCloseable {
         tableManager.loadCatalog();
 
         indexManager =
-                new IndexManager();
+                new IndexManager(
+                        database.getDatabasePath()
+                );
 
         return ExecuteResult.success(
                 "Database selected successfully: "
@@ -3562,6 +3566,11 @@ public final class QueryExecutor implements AutoCloseable {
                 new TableManager(
                         currentDatabase
                                 .getDatabasePath()
+                );
+
+        indexManager =
+                new IndexManager(
+                        currentDatabase.getDatabasePath()
                 );
     }
 

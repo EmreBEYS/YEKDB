@@ -2,6 +2,28 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.20] — 2026-12-06
+
+### Added
+
+- Persistent B+ Tree index catalog stored in checksummed 4 KiB index pages.
+- Versioned root-page metadata with generation, page-chain and payload checksums.
+- WAL-before-index snapshots that distinguish structural split and merge generations.
+- Startup redo for interrupted index-file publication with idempotent generation checks.
+- On-demand physical and logical index integrity verification.
+- Restart, split/merge crash recovery, repeated recovery and corruption regression tests.
+
+### Changed
+
+- `USE DATABASE` now restores durable indexes instead of rebuilding an empty session catalog.
+- Core, CLI, launcher and packaging defaults are aligned to `1.0.20`.
+
+### Safety
+
+- A corrupt metadata header, root reference, page chain or page checksum fails startup explicitly.
+- The index WAL is forced before the atomically replaced index file becomes visible.
+- Existing table and data-page formats remain unchanged.
+
 ## [1.0.19] — 2026-12-05
 
 ### Added
