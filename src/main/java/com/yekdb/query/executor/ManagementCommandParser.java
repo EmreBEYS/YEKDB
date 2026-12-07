@@ -84,6 +84,29 @@ final class ManagementCommandParser {
             return new VacuumCommand(tableName);
         }
 
+        if (upperSql.startsWith("ANALYZE ")) {
+            String tableName = extractValueAfterKeyword(sql, "ANALYZE");
+            if (tableName.contains(" ")) {
+                throw new QueryExecutionException(
+                        "ANALYZE must use 'ANALYZE table_name' syntax."
+                );
+            }
+            return new AnalyzeTableCommand(tableName);
+        }
+
+        if (upperSql.startsWith("SHOW STATISTICS ")) {
+            String tableName = sql.substring("SHOW STATISTICS".length()).trim();
+            if (tableName.toUpperCase(Locale.ROOT).startsWith("FROM ")) {
+                tableName = tableName.substring("FROM ".length()).trim();
+            }
+            if (tableName.isBlank() || tableName.contains(" ")) {
+                throw new QueryExecutionException(
+                        "SHOW STATISTICS must use 'SHOW STATISTICS table_name' syntax."
+                );
+            }
+            return new ShowStatisticsCommand(tableName);
+        }
+
         if (upperSql.startsWith("CREATE DATABASE ")) {
             return new CreateDatabaseCommand(
                     extractValueAfterKeyword(sql, "CREATE DATABASE")

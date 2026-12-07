@@ -8,6 +8,7 @@ import com.yekdb.index.IndexType;
 import com.yekdb.index.RecordPointer;
 import com.yekdb.query.command.Command;
 import com.yekdb.query.command.AlterTableCommand;
+import com.yekdb.query.command.AnalyzeTableCommand;
 import com.yekdb.query.command.BeginTransactionCommand;
 import com.yekdb.query.command.CheckpointCommand;
 import com.yekdb.query.command.CommitTransactionCommand;
@@ -33,6 +34,7 @@ import com.yekdb.query.command.RollbackToSavepointCommand;
 import com.yekdb.query.command.SavepointCommand;
 import com.yekdb.query.command.SelectCommand;
 import com.yekdb.query.command.ShowSavepointsCommand;
+import com.yekdb.query.command.ShowStatisticsCommand;
 import com.yekdb.query.command.ShowProcedureCommand;
 import com.yekdb.query.command.ShowProceduresCommand;
 import com.yekdb.query.command.ShowTransactionCommand;
@@ -64,6 +66,12 @@ import com.yekdb.storage.table.DataType;
 import com.yekdb.storage.table.Table;
 import com.yekdb.storage.table.TableManager;
 import com.yekdb.storage.table.TableMetadata;
+import com.yekdb.statistics.ColumnStatistics;
+import com.yekdb.statistics.HistogramBucket;
+import com.yekdb.statistics.IndexStatistics;
+import com.yekdb.statistics.StatisticsAnalyzer;
+import com.yekdb.statistics.StatisticsCatalog;
+import com.yekdb.statistics.TableStatistics;
 import com.yekdb.transaction.TransactionContext;
 import com.yekdb.transaction.TransactionDeadlockException;
 import com.yekdb.transaction.TransactionDurabilityLog;
@@ -242,6 +250,11 @@ public final class QueryExecutor implements AutoCloseable {
      * Phase 16 kapsamında index metadata yaşam döngüsü session-scope'tur.
      */
     private IndexManager indexManager;
+
+    /** Active database's durable planner statistics. */
+    private StatisticsCatalog statisticsCatalog;
+
+    private final StatisticsAnalyzer statisticsAnalyzer;
 
     /**
      * Aktif veritabanına bağlı tablo yöneticisidir.
@@ -496,6 +509,9 @@ public final class QueryExecutor implements AutoCloseable {
         this.indexManager =
                 new IndexManager();
 
+        this.statisticsAnalyzer =
+                new StatisticsAnalyzer();
+
         initializeTableManager();
     }
 
@@ -674,6 +690,14 @@ public final class QueryExecutor implements AutoCloseable {
 
             if (command instanceof VacuumCommand value) {
                 return executeVacuum(value);
+            }
+
+            if (command instanceof AnalyzeTableCommand value) {
+                return executeAnalyze(value);
+            }
+
+            if (command instanceof ShowStatisticsCommand value) {
+                return executeShowStatistics(value);
             }
 
             if (command
@@ -1002,7 +1026,8 @@ public final class QueryExecutor implements AutoCloseable {
                 || command instanceof DropTriggerCommand
                 || command instanceof CreateProcedureCommand
                 || command instanceof DropProcedureCommand
-                || command instanceof VacuumCommand;
+                || command instanceof VacuumCommand
+                || command instanceof AnalyzeTableCommand;
     }
 
 
@@ -1484,6 +1509,7 @@ public final class QueryExecutor implements AutoCloseable {
             }
 
             indexManager.checkpoint();
+            requireStatisticsCatalog().checkpoint();
         } catch (IOException exception) {
             throw new QueryExecutionException(
                     "CHECKPOINT failed for database: "
@@ -1555,6 +1581,106 @@ public final class QueryExecutor implements AutoCloseable {
         }
     }
 
+    private ExecuteResult executeAnalyze(AnalyzeTableCommand command) {
+        Table table = requireTableManager().getTable(command.getTableName());
+        List<Row> rows = requireQueryDataSource().getRows(table.getTableName());
+        TableStatistics statistics = statisticsAnalyzer.analyze(
+                table,
+                rows,
+                indexesForTable(table.getTableName())
+        );
+        requireStatisticsCatalog().put(statistics);
+        return ExecuteResult.success(
+                "ANALYZE completed for table '" + table.getTableName()
+                        + "': " + statistics.rowCount() + " row(s), "
+                        + statistics.columns().size() + " column(s), "
+                        + statistics.indexes().size() + " index(es)."
+        );
+    }
+
+    private ExecuteResult executeShowStatistics(ShowStatisticsCommand command) {
+        Table table = requireTableManager().getTable(command.getTableName());
+        TableStatistics statistics = requireStatisticsCatalog()
+                .find(table.getTableName())
+                .orElseThrow(() -> new QueryExecutionException(
+                        "No statistics found for table '" + table.getTableName()
+                                + "'. Execute ANALYZE " + table.getTableName() + " first."));
+
+        List<Column> columns = List.of(
+                new Column("kind", DataType.STRING),
+                new Column("name", DataType.STRING),
+                new Column("row_count", DataType.LONG),
+                new Column("null_count", DataType.LONG),
+                new Column("null_fraction", DataType.DOUBLE),
+                new Column("distinct_count", DataType.LONG),
+                new Column("minimum", DataType.STRING),
+                new Column("maximum", DataType.STRING),
+                new Column("details", DataType.STRING),
+                new Column("selectivity", DataType.DOUBLE)
+        );
+        List<Row> rows = new ArrayList<>();
+        rows.add(new Row(java.util.Arrays.asList(
+                "TABLE",
+                statistics.tableName(),
+                statistics.rowCount(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "analyzed_at=" + statistics.analyzedAt(),
+                null
+        )));
+        for (ColumnStatistics column : statistics.columns()) {
+            rows.add(new Row(java.util.Arrays.asList(
+                    "COLUMN",
+                    column.columnName(),
+                    statistics.rowCount(),
+                    column.nullCount(),
+                    column.nullFraction(),
+                    column.distinctCount(),
+                    formatStatisticValue(column.minimum()),
+                    formatStatisticValue(column.maximum()),
+                    formatHistogram(column.histogram()),
+                    null
+            )));
+        }
+        for (IndexStatistics index : statistics.indexes()) {
+            rows.add(new Row(java.util.Arrays.asList(
+                    "INDEX",
+                    index.indexName(),
+                    index.indexedRowCount(),
+                    null,
+                    null,
+                    index.distinctKeyCount(),
+                    null,
+                    null,
+                    "column=" + index.columnName(),
+                    index.selectivity()
+            )));
+        }
+        return ExecuteResult.selectSuccess(
+                "Statistics for table '" + statistics.tableName() + "'.",
+                columns,
+                rows
+        );
+    }
+
+    private String formatStatisticValue(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private String formatHistogram(List<HistogramBucket> histogram) {
+        if (histogram.isEmpty()) {
+            return "[]";
+        }
+        return histogram.stream()
+                .map(bucket -> "[" + bucket.lowerBound() + ".." + bucket.upperBound()
+                        + "; rows=" + bucket.rowCount()
+                        + "; distinct=" + bucket.distinctCount() + "]")
+                .collect(java.util.stream.Collectors.joining(", "));
+    }
+
     /**
      * RELEASE SAVEPOINT.
      */
@@ -1618,6 +1744,11 @@ public final class QueryExecutor implements AutoCloseable {
                         database.getDatabasePath()
                 );
 
+        statisticsCatalog =
+                new StatisticsCatalog(
+                        database.getDatabasePath()
+                );
+
         return ExecuteResult.success(
                 "Database selected successfully: "
                         + database.getName()
@@ -1651,6 +1782,7 @@ public final class QueryExecutor implements AutoCloseable {
 
             tableManager = null;
             indexManager = new IndexManager();
+            statisticsCatalog = null;
         }
 
         return ExecuteResult.success(
@@ -1704,6 +1836,7 @@ public final class QueryExecutor implements AutoCloseable {
                     currentDatabase.getName(),
                     command.getTableName()
             );
+            requireStatisticsCatalog().remove(command.getTableName());
         }
 
         return ExecuteResult.success(
@@ -2350,10 +2483,12 @@ public final class QueryExecutor implements AutoCloseable {
             AlterTableCommand command
     ) {
 
-        return alterTableExecutor.execute(
+        ExecuteResult result = alterTableExecutor.execute(
                 requireTableManager(),
                 command
         );
+        requireStatisticsCatalog().remove(command.tableName());
+        return result;
     }
 
     /**
@@ -3572,6 +3707,11 @@ public final class QueryExecutor implements AutoCloseable {
                 new IndexManager(
                         currentDatabase.getDatabasePath()
                 );
+
+        statisticsCatalog =
+                new StatisticsCatalog(
+                        currentDatabase.getDatabasePath()
+                );
     }
 
     /**
@@ -3620,6 +3760,18 @@ public final class QueryExecutor implements AutoCloseable {
         return queryDataSource;
     }
 
+    private StatisticsCatalog requireStatisticsCatalog() {
+        Database currentDatabase = databaseManager.getCurrentDatabase();
+        if (currentDatabase == null) {
+            throw new QueryExecutionException(
+                    "No database selected. Execute USE DATABASE first.");
+        }
+        if (statisticsCatalog == null) {
+            statisticsCatalog = new StatisticsCatalog(currentDatabase.getDatabasePath());
+        }
+        return statisticsCatalog;
+    }
+
     /**
      * QueryExecutor tarafından tutulan geçici
      * yönetici referanslarını temizler.
@@ -3643,5 +3795,6 @@ public final class QueryExecutor implements AutoCloseable {
 
         tableManager = null;
         indexManager = new IndexManager();
+        statisticsCatalog = null;
     }
 }

@@ -334,6 +334,11 @@ public final class InteractiveSqlTerminal {
                             command
                     );
 
+            case STATISTICS ->
+                    handleStatistics(
+                            command
+                    );
+
             case UNKNOWN ->
                     printUnknownCommand();
         }
@@ -423,6 +428,8 @@ public final class InteractiveSqlTerminal {
         output.println("\\tables                List tables");
         output.println("\\describe <table>      Describe table");
         output.println("\\d <table>             Describe table");
+        output.println("\\statistics <table>    Show collected statistics");
+        output.println("\\stats <table>         Show collected statistics");
         output.println();
         output.println("SQL statements must end with ';'.");
         output.println();
@@ -611,6 +618,27 @@ public final class InteractiveSqlTerminal {
             errorHandler.handleSqlError(
                     exception
             );
+        }
+    }
+
+    private void handleStatistics(
+            TerminalCommand command
+    ) {
+        if (command.getArguments().size() != 1) {
+            printUsage("\\statistics <table>");
+            return;
+        }
+
+        try {
+            ExecuteResult result = sqlExecutor.execute(
+                    "SHOW STATISTICS " + command.getArgument(0)
+            );
+            String formattedResult = resultFormatter.format(result);
+            if (!formattedResult.isBlank()) {
+                output.println(formattedResult);
+            }
+        } catch (RuntimeException exception) {
+            errorHandler.handleSqlError(exception);
         }
     }
 

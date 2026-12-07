@@ -113,6 +113,17 @@ class TerminalCommandParserTest {
     }
 
     @Test
+    void shouldParseStatisticsCommandAndAlias() {
+        TerminalCommand command = parser.parse("\\statistics users");
+        assertEquals(TerminalCommandType.STATISTICS, command.getType());
+        assertEquals("users", command.getArgument(0));
+        assertEquals(
+                TerminalCommandType.STATISTICS,
+                parser.parse("\\stats users").getType()
+        );
+    }
+
+    @Test
     void shouldReturnUnknownForUnsupportedMetaCommand() {
 
         TerminalCommand command =

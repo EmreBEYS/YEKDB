@@ -49,7 +49,7 @@ class CliApplicationTest {
 
         assertTrue(
                 result.getMessage()
-                        .contains("1.0.19")
+                        .contains("1.0.21")
         );
     }
 

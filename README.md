@@ -7,8 +7,8 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2048%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--01-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2089%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--07-blueviolet)
 
 ---
 
@@ -125,6 +125,10 @@ and compatibility contract before storage or query behavior changes.
 - Index cleanup on `DELETE`
 - `DROP INDEX` execution
 - Full-table-scan fallback when an index is unavailable
+- `ANALYZE table_name` table and column statistics collection
+- Persistent row count, NULL fraction, distinct count, min/max and equi-depth histograms
+- Persistent B+ Tree index selectivity measurements
+- SQL `SHOW STATISTICS [FROM] table_name` and terminal `\\statistics` / `\\stats`
 - SQL `CREATE VIEW` integration
 - View metadata lifecycle and recovery
 - Live view resolution against current base-table data
@@ -1295,7 +1299,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.20.jar
+java -jar target/yekdb-1.0.21.jar
 ```
 
 The default data directory is:
@@ -1314,7 +1318,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.20.jar
+     -jar target/yekdb-1.0.21.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -2494,6 +2498,22 @@ or checksums instead of silently rebuilding an index.
 integrity can be checked through `IndexManager.verifyPersistentIntegrity()`. See
 `docs/Design/YEKDB_01-06_Persistent_B_Plus_Tree_Indexes.md` and
 `docs/Releases/YEKDB_1.0.20_Release_Notes.md`.
+
+### Sprint 01-07 — Table and column statistics
+
+Sprint 01-07 targets `v1.0.21`. `ANALYZE table_name` performs a consistent full scan and stores
+the table row count plus per-column NULL fraction, exact distinct count, non-NULL minimum/maximum
+and up to ten equi-depth histogram buckets. Persistent B+ Tree indexes contribute distinct-key and
+indexed-row counts; selectivity is recorded as distinct keys divided by indexed rows.
+
+Each database owns `statistics/catalog.yks` and a forced full-image
+`statistics/catalog.yks.wal`. Generation checks, CRC32C validation, forced WAL-before-catalog
+publication and atomic replacement make an interrupted catalog update retry-safe. `SHOW STATISTICS
+table_name` (or `SHOW STATISTICS FROM table_name`) displays the durable values; the interactive
+terminal exposes the same result through `\\statistics <table>` and `\\stats <table>`. Schema
+changes invalidate existing statistics, while DML intentionally leaves them unchanged until the
+next explicit `ANALYZE`. See `docs/Design/YEKDB_01-07_Table_and_Column_Statistics.md` and
+`docs/Releases/YEKDB_1.0.21_Release_Notes.md`.
 
 ## Roadmap
 
