@@ -8,5 +8,6 @@ public enum TerminalCommandType {
     HISTORY,
     TABLES,
     DESCRIBE,
+    STATISTICS,
     UNKNOWN
 }

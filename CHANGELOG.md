@@ -2,6 +2,30 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.21] — 2026-12-07
+
+### Added
+
+- `ANALYZE table_name` for exact table and column statistics.
+- Row count, NULL fraction, distinct count, non-NULL minimum/maximum and ten-bucket equi-depth
+  histograms.
+- Persistent index distinct-key, indexed-row and selectivity measurements.
+- Per-database, versioned and CRC32C-protected statistics catalog with forced full-image WAL.
+- SQL `SHOW STATISTICS [FROM] table_name` and terminal `\\statistics` / `\\stats` inspection.
+- Persistence, interrupted-publication recovery, analyzer and SQL integration regression tests.
+
+### Changed
+
+- `CHECKPOINT` now checkpoints the statistics catalog WAL together with table and index storage.
+- `DROP TABLE` and successful `ALTER TABLE` operations remove obsolete statistics.
+- Core, CLI, launcher and packaging defaults are aligned to `1.0.21`.
+
+### Safety
+
+- A catalog image is forced to its WAL before the main catalog is atomically replaced.
+- Generation-based startup redo is idempotent after an interrupted publication or commit marker.
+- Statistics collection is rejected inside an active transaction and never changes table data.
+
 ## [1.0.20] — 2026-12-06
 
 ### Added

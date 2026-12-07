@@ -68,6 +68,12 @@ public final class TerminalCommandParser {
                             arguments
                     );
 
+            case "\\statistics", "\\stats" ->
+                    new TerminalCommand(
+                            TerminalCommandType.STATISTICS,
+                            arguments
+                    );
+
             default ->
                     unknownCommand();
         };
