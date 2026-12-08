@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 /**
  * Optimizer kararini insan tarafindan okunabilir plan satirlarina donusturur.
@@ -40,6 +41,26 @@ public final class QueryPlanExplainer {
                                 "NONE"
                         )
         );
+
+        lines.add("PLANNER: " + queryPlan.getPlannerMode());
+
+        queryPlan.getEstimatedRows().ifPresent(value ->
+                lines.add("ESTIMATED_ROWS: " + value));
+        queryPlan.getSelectivity().ifPresent(value ->
+                lines.add("ESTIMATED_SELECTIVITY: " + formatNumber(value)));
+        queryPlan.getEstimatedCost().ifPresent(value ->
+                lines.add("ESTIMATED_COST: " + formatNumber(value)));
+        queryPlan.getFallbackReason().ifPresent(value ->
+                lines.add("FALLBACK_REASON: " + value));
+
+        for (PlanCandidate candidate : queryPlan.getCandidates()) {
+            lines.add("CANDIDATE: " + candidate.planType()
+                    + ", INDEX=" + (candidate.indexName() == null ? "NONE" : candidate.indexName())
+                    + ", ROWS=" + candidate.estimatedRows()
+                    + ", SELECTIVITY=" + formatNumber(candidate.selectivity())
+                    + ", COST=" + formatNumber(candidate.estimatedCost())
+                    + ", SELECTED=" + candidate.selected());
+        }
 
         lines.add(
                 "ORIGINAL_WHERE: "
@@ -92,6 +113,10 @@ public final class QueryPlanExplainer {
         return List.copyOf(
                 lines
         );
+    }
+
+    private static String formatNumber(double value) {
+        return String.format(Locale.ROOT, "%.4f", value);
     }
 
     public static String format(

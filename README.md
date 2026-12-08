@@ -2515,6 +2515,17 @@ changes invalidate existing statistics, while DML intentionally leaves them unch
 next explicit `ANALYZE`. See `docs/Design/YEKDB_01-07_Table_and_Column_Statistics.md` and
 `docs/Releases/YEKDB_1.0.21_Release_Notes.md`.
 
+### Sprint 01-08 — Cost-based query optimizer
+
+Sprint 01-08 connects persisted table and column statistics to single-table planning. When a valid
+`ANALYZE` snapshot exists, the optimizer estimates predicate selectivity and output rows, costs the
+full scan and eligible B+ Tree scans, and chooses the cheapest candidate. `EXPLAIN` reports the
+planner mode, estimates, alternatives and selected plan. Missing statistics or estimation failures
+safely fall back to the V1 rule-based planner with an explicit reason.
+
+See `docs/Design/YEKDB_01-08_Cost_Based_Query_Optimizer.md` for the formulas and compatibility
+guarantees.
+
 ## Roadmap
 
 ### Completed / Established

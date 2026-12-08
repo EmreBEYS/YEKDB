@@ -74,4 +74,32 @@ class StatisticsSqlIntegrationTest {
                     () -> executor.execute("SHOW STATISTICS events"));
         }
     }
+
+    @Test
+    void explainShouldUsePersistedStatisticsForCostComparison() {
+        DatabaseManager databaseManager = new DatabaseManager(temporaryDirectory);
+        try (QueryExecutor executor = new QueryExecutor(
+                databaseManager, new StorageQueryDataSource(databaseManager))) {
+            executor.execute("CREATE DATABASE analytics");
+            executor.execute("USE DATABASE analytics");
+            executor.execute("CREATE TABLE events (id INT, category STRING)");
+            for (int id = 1; id <= 100; id++) {
+                executor.execute("INSERT INTO events (id, category) VALUES ("
+                        + id + ", 'category-" + id + "')");
+            }
+            executor.execute("CREATE INDEX idx_category ON events (category)");
+            executor.execute("ANALYZE events");
+
+            ExecuteResult explain = executor.execute(
+                    "EXPLAIN SELECT * FROM events WHERE category = 'category-42'");
+
+            assertTrue(explain.getRows().stream()
+                    .anyMatch(row -> "PLANNER: COST_BASED".equals(row.getValue(0))));
+            assertTrue(explain.getRows().stream()
+                    .anyMatch(row -> "PLAN: INDEX_SCAN".equals(row.getValue(0))));
+            assertEquals(2, explain.getRows().stream()
+                    .filter(row -> row.getValue(0).toString().startsWith("CANDIDATE: "))
+                    .count());
+        }
+    }
 }

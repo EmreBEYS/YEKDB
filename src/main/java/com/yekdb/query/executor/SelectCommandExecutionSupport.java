@@ -9,6 +9,7 @@ import com.yekdb.query.statement.JoinClause;
 import com.yekdb.query.statement.SelectStatement;
 import com.yekdb.storage.record.Row;
 import com.yekdb.storage.table.Table;
+import com.yekdb.statistics.TableStatistics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,7 @@ final class SelectCommandExecutionSupport {
                 command,
                 dataSource,
                 List.of(),
+                null,
                 null
         );
     }
@@ -47,6 +49,16 @@ final class SelectCommandExecutionSupport {
             QueryDataSource dataSource,
             List<Index<?>> availableIndexes,
             Function<RecordPointer, Row> rowResolver
+    ) {
+        return execute(command, dataSource, availableIndexes, rowResolver, null);
+    }
+
+    ExecuteResult execute(
+            SelectCommand command,
+            QueryDataSource dataSource,
+            List<Index<?>> availableIndexes,
+            Function<RecordPointer, Row> rowResolver,
+            TableStatistics tableStatistics
     ) {
         Objects.requireNonNull(
                 command,
@@ -83,7 +95,8 @@ final class SelectCommandExecutionSupport {
                         leftRows,
                         statement,
                         availableIndexes,
-                        rowResolver
+                        rowResolver,
+                        tableStatistics
                 );
 
             } else {

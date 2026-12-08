@@ -4,6 +4,7 @@ import com.yekdb.index.Index;
 import com.yekdb.query.expression.Expression;
 import com.yekdb.query.statement.SelectStatement;
 import com.yekdb.storage.table.Table;
+import com.yekdb.statistics.TableStatistics;
 
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +22,7 @@ public final class OptimizationContext {
     private final SelectStatement statement;
     private final Expression whereExpression;
     private final List<Index<?>> availableIndexes;
+    private final TableStatistics tableStatistics;
 
     public OptimizationContext(
             Table table,
@@ -34,7 +36,8 @@ public final class OptimizationContext {
                 statement == null
                         ? null
                         : statement.getWhereExpression(),
-                availableIndexes
+                availableIndexes,
+                null
         );
     }
 
@@ -48,15 +51,26 @@ public final class OptimizationContext {
                 table,
                 null,
                 whereExpression,
-                availableIndexes
+                availableIndexes,
+                null
         );
+    }
+
+    public OptimizationContext(
+            Table table,
+            Expression whereExpression,
+            List<Index<?>> availableIndexes,
+            TableStatistics tableStatistics
+    ) {
+        this(table, null, whereExpression, availableIndexes, tableStatistics);
     }
 
     private OptimizationContext(
             Table table,
             SelectStatement statement,
             Expression whereExpression,
-            List<Index<?>> availableIndexes
+            List<Index<?>> availableIndexes,
+            TableStatistics tableStatistics
     ) {
 
         this.table =
@@ -78,6 +92,8 @@ public final class OptimizationContext {
                                 "Available index list cannot be null."
                         )
                 );
+
+        this.tableStatistics = tableStatistics;
     }
 
     public Table getTable() {
@@ -100,5 +116,9 @@ public final class OptimizationContext {
 
     public List<Index<?>> getAvailableIndexes() {
         return availableIndexes;
+    }
+
+    public Optional<TableStatistics> getTableStatistics() {
+        return Optional.ofNullable(tableStatistics);
     }
 }
