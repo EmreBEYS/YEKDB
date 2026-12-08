@@ -11,10 +11,13 @@ import com.yekdb.query.expression.Expression;
 import com.yekdb.query.expression.LogicalExpression;
 import com.yekdb.query.expression.LogicalOperator;
 import com.yekdb.storage.table.Table;
+import com.yekdb.statistics.TableStatistics;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -27,13 +30,15 @@ import java.util.Set;
 public final class QueryOptimizer {
 
     private final ExpressionOptimizer expressionOptimizer;
+    private final CostModel costModel;
 
     /**
      * Varsayılan QueryOptimizer oluşturur.
      */
     public QueryOptimizer() {
         this(
-                new ExpressionOptimizer()
+                new ExpressionOptimizer(),
+                new CostModel()
         );
     }
 
@@ -41,11 +46,20 @@ public final class QueryOptimizer {
             ExpressionOptimizer expressionOptimizer
     ) {
 
+        this(expressionOptimizer, new CostModel());
+    }
+
+    public QueryOptimizer(
+            ExpressionOptimizer expressionOptimizer,
+            CostModel costModel
+    ) {
+
         this.expressionOptimizer =
                 Objects.requireNonNull(
                         expressionOptimizer,
                         "ExpressionOptimizer cannot be null."
                 );
+        this.costModel = Objects.requireNonNull(costModel, "CostModel cannot be null.");
     }
 
     /**
@@ -125,12 +139,25 @@ public final class QueryOptimizer {
         List<String> explanations =
                 new ArrayList<>();
 
-        QueryPlanDecision queryPlanDecision =
-                createQueryPlanDecision(
-                        context.getTable(),
-                        optimizedWhereExpression,
-                        context.getAvailableIndexes()
-                );
+        QueryPlanDecision queryPlanDecision;
+        if (context.getTableStatistics().isPresent()) {
+            try {
+                queryPlanDecision = createCostBasedDecision(
+                        context.getTable(), optimizedWhereExpression,
+                        context.getAvailableIndexes(),
+                        context.getTableStatistics().orElseThrow());
+            } catch (RuntimeException exception) {
+                queryPlanDecision = withFallbackReason(
+                        createQueryPlanDecision(context.getTable(), optimizedWhereExpression,
+                                context.getAvailableIndexes()),
+                        "Cost estimation failed safely: " + exception.getClass().getSimpleName());
+            }
+        } else {
+            queryPlanDecision = withFallbackReason(
+                    createQueryPlanDecision(context.getTable(), optimizedWhereExpression,
+                            context.getAvailableIndexes()),
+                    "No ANALYZE statistics are available for the table.");
+        }
 
         QueryPlan queryPlan =
                 queryPlanDecision.queryPlan();
@@ -168,6 +195,136 @@ public final class QueryOptimizer {
                 appliedRules,
                 explanations
         );
+    }
+
+    private QueryPlanDecision withFallbackReason(QueryPlanDecision decision, String reason) {
+        QueryPlan plan = decision.queryPlan();
+        QueryPlan fallbackPlan = new QueryPlan(
+                plan.getPlanType(), plan.getWhereExpression(),
+                plan.getIndexName().orElse(null), plan.getExplanation(),
+                PlannerMode.RULE_BASED_V1, -1L, Double.NaN, Double.NaN,
+                List.of(), reason);
+        return new QueryPlanDecision(fallbackPlan, decision.accessPredicate(),
+                decision.residualPredicate());
+    }
+
+    private QueryPlanDecision createCostBasedDecision(
+            Table table,
+            Expression whereExpression,
+            List<Index<?>> availableIndexes,
+            TableStatistics statistics
+    ) {
+        if (!statistics.tableName().equalsIgnoreCase(table.getTableName())) {
+            throw new IllegalArgumentException("Statistics belong to a different table.");
+        }
+
+        if (whereExpression instanceof BooleanConstantExpression constant && !constant.value()) {
+            PlanCandidate candidate = new PlanCandidate(QueryPlanType.EMPTY_RESULT, null,
+                    0L, 0.0, 0.0, true);
+            return new QueryPlanDecision(new QueryPlan(
+                    QueryPlanType.EMPTY_RESULT, whereExpression, null,
+                    "Cost model proved that the predicate returns no rows.",
+                    PlannerMode.COST_BASED, 0L, 0.0, 0.0,
+                    List.of(candidate), null), null, null);
+        }
+
+        double selectivity = costModel.estimateSelectivity(whereExpression, statistics);
+        long estimatedRows = costModel.estimateRows(whereExpression, statistics);
+        double fullCost = costModel.fullScanCost(whereExpression, statistics);
+        List<IndexAccessPath> accessPaths = findIndexAccessPaths(
+                table, whereExpression, availableIndexes);
+
+        QueryPlanType selectedType = QueryPlanType.FULL_TABLE_SCAN;
+        IndexAccessPath selectedPath = null;
+        double selectedCost = fullCost;
+
+        List<PlanCandidate> rawCandidates = new ArrayList<>();
+        rawCandidates.add(new PlanCandidate(QueryPlanType.FULL_TABLE_SCAN, null,
+                estimatedRows, selectivity, fullCost, false));
+
+        for (IndexAccessPath accessPath : accessPaths) {
+            double indexCost = costModel.indexScanCost(
+                    accessPath.accessPredicate(), whereExpression, statistics);
+            rawCandidates.add(new PlanCandidate(QueryPlanType.INDEX_SCAN,
+                    accessPath.index().getMetadata().getIndexName(), estimatedRows,
+                    selectivity, indexCost, false));
+            if (indexCost < selectedCost) {
+                selectedType = QueryPlanType.INDEX_SCAN;
+                selectedPath = accessPath;
+                selectedCost = indexCost;
+            }
+        }
+
+        List<PlanCandidate> candidates = new ArrayList<>();
+        for (PlanCandidate candidate : rawCandidates) {
+            boolean selected = candidate.planType() == selectedType
+                    && Math.abs(candidate.estimatedCost() - selectedCost) < 0.0000001
+                    && (selectedPath == null || candidate.indexName().equals(
+                    selectedPath.index().getMetadata().getIndexName()));
+            candidates.add(new PlanCandidate(candidate.planType(), candidate.indexName(),
+                    candidate.estimatedRows(), candidate.selectivity(),
+                    candidate.estimatedCost(), selected));
+        }
+
+        if (selectedPath == null) {
+            return new QueryPlanDecision(new QueryPlan(
+                    QueryPlanType.FULL_TABLE_SCAN, whereExpression, null,
+                    "Cost comparison selected a full table scan.",
+                    PlannerMode.COST_BASED, estimatedRows, selectedCost, selectivity,
+                    candidates, null), null, whereExpression);
+        }
+
+        Expression residual = createResidualPredicate(
+                whereExpression, selectedPath.consumedPredicates());
+        return new QueryPlanDecision(new QueryPlan(
+                QueryPlanType.INDEX_SCAN, selectedPath.accessPredicate(),
+                selectedPath.index().getMetadata().getIndexName(),
+                "Cost comparison selected B+ Tree index '"
+                        + selectedPath.index().getMetadata().getIndexName() + "'.",
+                PlannerMode.COST_BASED, estimatedRows, selectedCost, selectivity,
+                candidates, null), selectedPath.accessPredicate(), residual);
+    }
+
+    private List<IndexAccessPath> findIndexAccessPaths(
+            Table table, Expression whereExpression, List<Index<?>> availableIndexes) {
+        if (whereExpression == null || whereExpression instanceof BooleanConstantExpression) {
+            return List.of();
+        }
+        List<Expression> predicates = flattenAndPredicates(whereExpression);
+        Map<String, IndexAccessPath> paths = new LinkedHashMap<>();
+        IndexAccessPath range = findRangeIndexAccessPath(table, predicates, availableIndexes);
+        if (range != null) {
+            paths.put(range.index().getMetadata().getIndexName() + "|" + range.accessPredicate(), range);
+        }
+        for (Expression predicate : predicates) {
+            String column = findIndexableColumn(predicate);
+            if (column == null) {
+                continue;
+            }
+            for (Index<?> index : findMatchingIndexes(table, column, availableIndexes)) {
+                IndexAccessPath path = new IndexAccessPath(predicate, column, index,
+                        List.of(predicate), scoreAccessPath(predicate, index));
+                paths.put(index.getMetadata().getIndexName() + "|" + predicate, path);
+            }
+        }
+        return List.copyOf(paths.values());
+    }
+
+    private List<Index<?>> findMatchingIndexes(
+            Table table, String columnName, List<Index<?>> availableIndexes) {
+        List<Index<?>> matches = new ArrayList<>();
+        for (Index<?> index : availableIndexes) {
+            if (index == null || index.getMetadata() == null
+                    || !index.getMetadata().isValid()) {
+                continue;
+            }
+            IndexMetadata metadata = index.getMetadata();
+            if (metadata.getTableName().equalsIgnoreCase(table.getTableName())
+                    && metadata.belongsToColumn(columnName)) {
+                matches.add(index);
+            }
+        }
+        return matches;
     }
 
     private QueryPlan createQueryPlan(

@@ -20,6 +20,7 @@ import com.yekdb.query.statement.SelectItem;
 import com.yekdb.storage.record.Row;
 import com.yekdb.storage.table.Column;
 import com.yekdb.storage.table.Table;
+import com.yekdb.statistics.TableStatistics;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -285,6 +286,17 @@ public final class SelectExecutor {
             List<Index<?>> availableIndexes,
             Function<RecordPointer, Row> rowResolver
     ) {
+        return execute(table, rows, whereExpression, availableIndexes, rowResolver, null);
+    }
+
+    public QueryResult execute(
+            Table table,
+            List<Row> rows,
+            Expression whereExpression,
+            List<Index<?>> availableIndexes,
+            Function<RecordPointer, Row> rowResolver,
+            TableStatistics tableStatistics
+    ) {
 
         Objects.requireNonNull(
                 table,
@@ -311,7 +323,8 @@ public final class SelectExecutor {
                         new OptimizationContext(
                                 table,
                                 whereExpression,
-                                availableIndexes
+                                availableIndexes,
+                                tableStatistics
                         )
                 );
 
@@ -361,6 +374,7 @@ public final class SelectExecutor {
                 rows,
                 statement,
                 null,
+                null,
                 null
         );
     }
@@ -378,6 +392,17 @@ public final class SelectExecutor {
             List<Index<?>> availableIndexes,
             Function<RecordPointer, Row> rowResolver
     ) {
+        return executeStatement(table, rows, statement, availableIndexes, rowResolver, null);
+    }
+
+    public QueryResult executeStatement(
+            Table table,
+            List<Row> rows,
+            SelectStatement statement,
+            List<Index<?>> availableIndexes,
+            Function<RecordPointer, Row> rowResolver,
+            TableStatistics tableStatistics
+    ) {
         Objects.requireNonNull(
                 availableIndexes,
                 "Available index list cannot be null."
@@ -392,7 +417,8 @@ public final class SelectExecutor {
                 rows,
                 statement,
                 availableIndexes,
-                rowResolver
+                rowResolver,
+                tableStatistics
         );
     }
 
@@ -401,7 +427,8 @@ public final class SelectExecutor {
             List<Row> rows,
             SelectStatement statement,
             List<Index<?>> availableIndexes,
-            Function<RecordPointer, Row> rowResolver
+            Function<RecordPointer, Row> rowResolver,
+            TableStatistics tableStatistics
     ) {
 
         Objects.requireNonNull(
@@ -445,7 +472,8 @@ public final class SelectExecutor {
                     rows,
                     statement.getWhereExpression(),
                     availableIndexes,
-                    rowResolver
+                    rowResolver,
+                    tableStatistics
             );
 
         } else {

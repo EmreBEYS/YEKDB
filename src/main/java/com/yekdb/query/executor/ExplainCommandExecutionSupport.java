@@ -10,6 +10,7 @@ import com.yekdb.storage.record.Row;
 import com.yekdb.storage.table.Column;
 import com.yekdb.storage.table.DataType;
 import com.yekdb.storage.table.Table;
+import com.yekdb.statistics.TableStatistics;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +44,15 @@ final class ExplainCommandExecutionSupport {
             ExplainCommand command,
             QueryDataSource dataSource,
             List<Index<?>> availableIndexes
+    ) {
+        return execute(command, dataSource, availableIndexes, null);
+    }
+
+    ExecuteResult execute(
+            ExplainCommand command,
+            QueryDataSource dataSource,
+            List<Index<?>> availableIndexes,
+            TableStatistics tableStatistics
     ) {
 
         Objects.requireNonNull(
@@ -82,7 +92,8 @@ final class ExplainCommandExecutionSupport {
                                 table,
                                 command.getSelectStatement()
                                         .getWhereExpression(),
-                                indexes
+                                indexes,
+                                tableStatistics
                         )
                 );
 

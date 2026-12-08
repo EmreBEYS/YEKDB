@@ -3084,7 +3084,8 @@ public final class QueryExecutor implements AutoCloseable {
                 command,
                 dataSource,
                 indexes,
-                rowsByPointer::get
+                rowsByPointer::get,
+                requireStatisticsCatalog().find(command.getTableName()).orElse(null)
         );
     }
 
@@ -3279,7 +3280,8 @@ public final class QueryExecutor implements AutoCloseable {
                     indexesForTable(
                             command.getSelectStatement()
                                     .getTableName()
-                    )
+                    ),
+                    findStatistics(command.getSelectStatement().getTableName())
             );
         }
 
@@ -3359,7 +3361,8 @@ public final class QueryExecutor implements AutoCloseable {
                             requireQueryDataSource(),
                             indexesForTable(
                                     sourceStatement.getTableName()
-                            )
+                            ),
+                            findStatistics(sourceStatement.getTableName())
                     );
 
             List<Row> rows =
@@ -3770,6 +3773,13 @@ public final class QueryExecutor implements AutoCloseable {
             statisticsCatalog = new StatisticsCatalog(currentDatabase.getDatabasePath());
         }
         return statisticsCatalog;
+    }
+
+    private TableStatistics findStatistics(String tableName) {
+        if (databaseManager.getCurrentDatabase() == null) {
+            return null;
+        }
+        return requireStatisticsCatalog().find(tableName).orElse(null);
     }
 
     /**
