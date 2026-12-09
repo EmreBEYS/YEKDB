@@ -98,6 +98,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -3060,6 +3061,20 @@ public final class QueryExecutor implements AutoCloseable {
         QueryDataSource dataSource =
                 requireQueryDataSource();
 
+        if (command.hasJoins()) {
+            Map<String, List<Index<?>>> joinIndexes = new LinkedHashMap<>();
+            Map<String, TableStatistics> joinStatistics = new LinkedHashMap<>();
+            for (String tableName : selectTableNames(command)) {
+                joinIndexes.put(tableName, indexesForTable(tableName));
+                TableStatistics statistics = findStatistics(tableName);
+                if (statistics != null) {
+                    joinStatistics.put(tableName, statistics);
+                }
+            }
+            return selectExecutionSupport.execute(
+                    command, dataSource, joinIndexes, joinStatistics);
+        }
+
         List<Index<?>> indexes =
                 indexesForTable(
                         command.getTableName()
@@ -3273,16 +3288,31 @@ public final class QueryExecutor implements AutoCloseable {
                     command
             );
         } else {
-
-            planResult = explainExecutionSupport.execute(
-                    command,
-                    requireQueryDataSource(),
-                    indexesForTable(
-                            command.getSelectStatement()
-                                    .getTableName()
-                    ),
-                    findStatistics(command.getSelectStatement().getTableName())
-            );
+            if (command.getSelectStatement().hasJoins()) {
+                Map<String, List<Index<?>>> joinIndexes = new LinkedHashMap<>();
+                Map<String, TableStatistics> joinStatistics = new LinkedHashMap<>();
+                List<String> tableNames = new ArrayList<>();
+                tableNames.add(command.getSelectStatement().getTableName());
+                command.getSelectStatement().getJoins().forEach(join ->
+                        tableNames.add(join.getTableName()));
+                for (String tableName : tableNames) {
+                    joinIndexes.put(tableName, indexesForTable(tableName));
+                    TableStatistics statistics = findStatistics(tableName);
+                    if (statistics != null) joinStatistics.put(tableName, statistics);
+                }
+                planResult = explainExecutionSupport.execute(
+                        command, requireQueryDataSource(), joinIndexes, joinStatistics);
+            } else {
+                planResult = explainExecutionSupport.execute(
+                        command,
+                        requireQueryDataSource(),
+                        indexesForTable(
+                                command.getSelectStatement()
+                                        .getTableName()
+                        ),
+                        findStatistics(command.getSelectStatement().getTableName())
+                );
+            }
         }
 
         if (!command.isAnalyze()) {

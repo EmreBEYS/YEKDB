@@ -1,13 +1,22 @@
 package com.yekdb.query.executor;
 
 import com.yekdb.query.evaluator.ExpressionEvaluator;
+import com.yekdb.query.expression.ColumnExpression;
+import com.yekdb.query.expression.ComparisonExpression;
+import com.yekdb.query.expression.ComparisonOperator;
+import com.yekdb.query.optimizer.JoinAlgorithm;
 import com.yekdb.query.statement.JoinClause;
+import com.yekdb.query.statement.JoinType;
 import com.yekdb.query.statement.TableReference;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * YEKDB JOIN işlemlerinin temel executor sınıfıdır.
@@ -130,6 +139,133 @@ public final class JoinExecutor {
                             rightRows
                     );
         };
+    }
+
+    /** Executes a planner-selected physical JOIN algorithm. */
+    public List<Map<String, Object>> execute(
+            TableReference leftTable,
+            List<Map<String, Object>> leftRows,
+            JoinClause joinClause,
+            List<Map<String, Object>> rightRows,
+            JoinAlgorithm algorithm
+    ) {
+        Objects.requireNonNull(algorithm, "JOIN algorithm cannot be null.");
+        if (algorithm == JoinAlgorithm.NESTED_LOOP) {
+            return execute(leftTable, leftRows, joinClause, rightRows);
+        }
+        if (!(joinClause.getCondition() instanceof ComparisonExpression comparison)
+                || !comparison.isColumnToColumnComparison()
+                || comparison.operator() != ComparisonOperator.EQUALS) {
+            return execute(leftTable, leftRows, joinClause, rightRows);
+        }
+        JoinKeys keys = resolveJoinKeys(joinClause, comparison);
+        if (keys == null) {
+            return execute(leftTable, leftRows, joinClause, rightRows);
+        }
+        return executeLookupJoin(leftTable, leftRows, joinClause, rightRows, keys);
+    }
+
+    /**
+     * HASH_JOIN builds this lookup explicitly. INDEX_NESTED_LOOP reaches the
+     * same probe contract after the planner has proved an eligible catalog
+     * index; keeping row materialization here preserves the existing executor API.
+     */
+    private List<Map<String, Object>> executeLookupJoin(
+            TableReference leftTable,
+            List<Map<String, Object>> leftRows,
+            JoinClause joinClause,
+            List<Map<String, Object>> rightRows,
+            JoinKeys keys
+    ) {
+        TableReference rightTable = rowAssembler.createRightTableReference(joinClause);
+        Map<Object, List<IndexedRow>> lookup = new LinkedHashMap<>();
+        for (int index = 0; index < rightRows.size(); index++) {
+            Map<String, Object> rightRow = rightRows.get(index);
+            Object key = readColumn(rightRow, keys.rightColumn());
+            if (key != null) {
+                lookup.computeIfAbsent(key, ignored -> new ArrayList<>())
+                        .add(new IndexedRow(index, rightRow));
+            }
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        Set<Integer> matchedRightRows = new HashSet<>();
+        for (Map<String, Object> leftRow : leftRows) {
+            Object key = readColumn(leftRow, keys.leftColumn());
+            List<IndexedRow> candidates = key == null
+                    ? List.of() : lookup.getOrDefault(key, List.of());
+            boolean matched = false;
+            for (IndexedRow candidate : candidates) {
+                Map<String, Object> joined = rowAssembler.mergeRows(
+                        leftTable, leftRow, rightTable, candidate.row());
+                if (expressionEvaluator.evaluate(joinClause.getCondition(), joined)) {
+                    result.add(joined);
+                    matched = true;
+                    matchedRightRows.add(candidate.index());
+                }
+            }
+            if (!matched && (joinClause.getJoinType() == JoinType.LEFT
+                    || joinClause.getJoinType() == JoinType.FULL)) {
+                result.add(rowAssembler.createLeftUnmatchedRow(
+                        leftTable, leftRow, rightTable, rightRows));
+            }
+        }
+
+        if (joinClause.getJoinType() == JoinType.RIGHT
+                || joinClause.getJoinType() == JoinType.FULL) {
+            for (int index = 0; index < rightRows.size(); index++) {
+                if (!matchedRightRows.contains(index)) {
+                    result.add(rowAssembler.createRightUnmatchedRow(
+                            leftTable, leftRows, rightTable, rightRows.get(index)));
+                }
+            }
+        }
+        return result;
+    }
+
+    private JoinKeys resolveJoinKeys(JoinClause joinClause, ComparisonExpression comparison) {
+        TableReference rightTable = rowAssembler.createRightTableReference(joinClause);
+        String rightQualifier = normalize(rightTable.hasAlias()
+                ? rightTable.getAlias() : rightTable.getTableName());
+        ColumnExpression left = comparison.getLeftColumnExpression();
+        ColumnExpression right = comparison.getRightColumnExpression();
+        if (rightQualifier.equals(normalize(right.getQualifier()))) {
+            return new JoinKeys(left, right);
+        }
+        if (rightQualifier.equals(normalize(left.getQualifier()))) {
+            return new JoinKeys(right, left);
+        }
+        return null;
+    }
+
+    private Object readColumn(Map<String, Object> row, ColumnExpression column) {
+        Object exact = row.get(column.getQualifiedName());
+        if (exact != null || row.containsKey(column.getQualifiedName())) {
+            return exact;
+        }
+        exact = row.get(column.getColumnName());
+        if (exact != null || row.containsKey(column.getColumnName())) {
+            return exact;
+        }
+        String qualified = normalize(column.getQualifiedName());
+        String unqualified = normalize(column.getColumnName());
+        for (Map.Entry<String, Object> entry : row.entrySet()) {
+            String key = normalize(entry.getKey());
+            if (key.equals(qualified) || key.equals(unqualified)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private record JoinKeys(ColumnExpression leftColumn, ColumnExpression rightColumn) {
+    }
+
+    private record IndexedRow(int index, Map<String, Object> row) {
     }
 
     // --------------------------------------------------
