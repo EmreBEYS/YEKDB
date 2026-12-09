@@ -2,6 +2,8 @@ package com.yekdb.query.executor;
 
 import com.yekdb.query.statement.JoinClause;
 import com.yekdb.query.statement.TableReference;
+import com.yekdb.query.optimizer.JoinPlan;
+import com.yekdb.query.optimizer.JoinPlanStep;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -124,6 +126,31 @@ public final class MultiJoinExecutor {
              */
         }
 
+        return currentRows;
+    }
+
+    /** Executes the clauses in the cost-based plan order. */
+    public List<Map<String, Object>> execute(
+            TableReference baseTable,
+            List<Map<String, Object>> baseRows,
+            JoinPlan joinPlan,
+            List<List<Map<String, Object>>> rightTableRows
+    ) {
+        Objects.requireNonNull(joinPlan, "JOIN plan cannot be null.");
+        Objects.requireNonNull(rightTableRows, "Right table rows cannot be null.");
+        List<Map<String, Object>> currentRows = new ArrayList<>(baseRows);
+        for (JoinPlanStep step : joinPlan.steps()) {
+            if (step.originalIndex() >= rightTableRows.size()) {
+                throw new IllegalArgumentException("JOIN plan references a missing right table.");
+            }
+            currentRows = joinExecutor.execute(
+                    baseTable,
+                    currentRows,
+                    step.joinClause(),
+                    rightTableRows.get(step.originalIndex()),
+                    step.algorithm()
+            );
+        }
         return currentRows;
     }
 }

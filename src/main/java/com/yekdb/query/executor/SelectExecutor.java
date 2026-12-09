@@ -12,6 +12,8 @@ import com.yekdb.query.optimizer.OptimizedQuery;
 import com.yekdb.query.optimizer.OptimizationContext;
 import com.yekdb.query.optimizer.QueryOptimizer;
 import com.yekdb.query.optimizer.QueryPlan;
+import com.yekdb.query.optimizer.CostBasedJoinPlanner;
+import com.yekdb.query.optimizer.JoinPlan;
 import com.yekdb.query.result.QueryResult;
 import com.yekdb.query.statement.JoinClause;
 import com.yekdb.query.statement.TableReference;
@@ -657,6 +659,19 @@ public final class SelectExecutor {
             List<Row> rightRows,
             SelectStatement statement
     ) {
+        return executeStatement(leftTable, leftRows, rightTable, rightRows, statement,
+                Map.of(), Map.of());
+    }
+
+    public QueryResult executeStatement(
+            Table leftTable,
+            List<Row> leftRows,
+            Table rightTable,
+            List<Row> rightRows,
+            SelectStatement statement,
+            Map<String, List<Index<?>>> indexesByTable,
+            Map<String, TableStatistics> statisticsByTable
+    ) {
 
         Objects.requireNonNull(
                 leftTable,
@@ -769,13 +784,16 @@ public final class SelectExecutor {
                         statement.getWhereExpression()
                 );
 
-        List<Map<String, Object>> joinedMaps =
-                joinExecutor.execute(
-                        leftReference,
-                        leftRowMaps,
-                        joinClause,
-                        rightRowMaps
-                );
+        Map<String, Long> rowCounts = new LinkedHashMap<>();
+        rowCounts.put(leftTable.getTableName(), (long) leftRowMaps.size());
+        rowCounts.put(rightTable.getTableName(), (long) rightRowMaps.size());
+        JoinPlan joinPlan = new CostBasedJoinPlanner().plan(
+                leftReference, statement.getJoins(), rowCounts,
+                statisticsByTable, indexesByTable);
+
+        List<Map<String, Object>> joinedMaps = joinExecutor.execute(
+                leftReference, leftRowMaps, joinClause, rightRowMaps,
+                joinPlan.steps().get(0).algorithm());
 
         // ----------------------------------------------
         // 2 - WHERE
@@ -962,6 +980,19 @@ public final class SelectExecutor {
             List<List<Row>> rightTableRows,
             SelectStatement statement
     ) {
+        return executeStatement(baseTable, baseRows, rightTables, rightTableRows,
+                statement, Map.of(), Map.of());
+    }
+
+    public QueryResult executeStatement(
+            Table baseTable,
+            List<Row> baseRows,
+            List<Table> rightTables,
+            List<List<Row>> rightTableRows,
+            SelectStatement statement,
+            Map<String, List<Index<?>>> indexesByTable,
+            Map<String, TableStatistics> statisticsByTable
+    ) {
 
         Objects.requireNonNull(
                 baseTable,
@@ -1126,13 +1157,18 @@ public final class SelectExecutor {
         MultiJoinExecutor multiJoinExecutor =
                 new MultiJoinExecutor();
 
-        List<Map<String, Object>> joinedMaps =
-                multiJoinExecutor.execute(
-                        statement.getTable(),
-                        baseRowMaps,
-                        statement.getJoins(),
-                        convertedRightRows
-                );
+        Map<String, Long> rowCounts = new LinkedHashMap<>();
+        rowCounts.put(baseTable.getTableName(), (long) baseRowMaps.size());
+        for (int index = 0; index < rightTables.size(); index++) {
+            rowCounts.put(rightTables.get(index).getTableName(),
+                    (long) convertedRightRows.get(index).size());
+        }
+        JoinPlan joinPlan = new CostBasedJoinPlanner().plan(
+                statement.getTable(), statement.getJoins(), rowCounts,
+                statisticsByTable, indexesByTable);
+
+        List<Map<String, Object>> joinedMaps = multiJoinExecutor.execute(
+                statement.getTable(), baseRowMaps, joinPlan, convertedRightRows);
 
         // ----------------------------------------------
         // 3 - WHERE

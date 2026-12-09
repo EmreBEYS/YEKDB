@@ -2,6 +2,27 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.22] — 2026-12-09
+
+### Added
+
+- Cost-based multi-table JOIN planning on top of Sprint 01-07 statistics and the Sprint 01-08 cost model.
+- Nested-loop, index nested-loop and hash JOIN physical algorithms with per-step cost estimates.
+- `EXPLAIN` JOIN order, algorithm, index, estimated rows and cost output.
+- `EXPLAIN ANALYZE` estimated/actual row error and estimated-cost/actual-time comparison.
+- JOIN regression coverage for NULL keys, duplicates, outer JOIN preservation, index eligibility and safe fallback.
+
+### Changed
+
+- Independent INNER JOIN branches may be reordered by estimated cardinality; dependent chains and all outer JOIN chains retain SQL order.
+- Core, CLI, launcher, packaging defaults and release automation are aligned to `1.0.22`.
+
+### Safety
+
+- Non-equality or unresolved JOIN conditions use the established nested-loop executor.
+- NULL equality keys never match, duplicate matches are retained, and unmatched outer rows remain visible.
+- No table, row, page, index or statistics on-disk format changes are introduced.
+
 ## [1.0.21] — 2026-12-07
 
 ### Added

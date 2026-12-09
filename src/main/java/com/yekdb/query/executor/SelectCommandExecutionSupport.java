@@ -12,6 +12,7 @@ import com.yekdb.storage.table.Table;
 import com.yekdb.statistics.TableStatistics;
 
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -113,7 +114,13 @@ final class SelectCommandExecutionSupport {
                     dataSource,
                     leftTable,
                     leftRows,
-                    statement
+                    statement,
+                    availableIndexes == null || availableIndexes.isEmpty()
+                            ? Map.of()
+                            : Map.of(command.getTableName(), availableIndexes),
+                    tableStatistics == null
+                            ? Map.of()
+                            : Map.of(command.getTableName(), tableStatistics)
             );
         }
 
@@ -138,11 +145,35 @@ final class SelectCommandExecutionSupport {
         );
     }
 
+    ExecuteResult execute(
+            SelectCommand command,
+            QueryDataSource dataSource,
+            Map<String, List<Index<?>>> indexesByTable,
+            Map<String, TableStatistics> statisticsByTable
+    ) {
+        Objects.requireNonNull(command, "SelectCommand cannot be null.");
+        Objects.requireNonNull(dataSource, "QueryDataSource cannot be null.");
+        if (!command.hasJoins()) {
+            return execute(command, dataSource);
+        }
+        Table leftTable = requireTable(dataSource, command.getTableName(), false);
+        List<Row> leftRows = requireRows(dataSource, command.getTableName(), false);
+        QueryResult queryResult = executeJoinSelect(dataSource, leftTable, leftRows,
+                command.getStatement(), indexesByTable, statisticsByTable);
+        return ExecuteResult.selectSuccess(
+                "SELECT query executed successfully. Returned row count: "
+                        + queryResult.getRows().size() + ", execution time: "
+                        + queryResult.getExecutionTimeMillis() + " ms",
+                queryResult.getColumns(), queryResult.getRows());
+    }
+
     private QueryResult executeJoinSelect(
             QueryDataSource dataSource,
             Table leftTable,
             List<Row> leftRows,
-            SelectStatement statement
+            SelectStatement statement,
+            Map<String, List<Index<?>>> indexesByTable,
+            Map<String, TableStatistics> statisticsByTable
     ) {
         List<Table> rightTables = new ArrayList<>();
         List<List<Row>> rightTableRows = new ArrayList<>();
@@ -173,7 +204,9 @@ final class SelectCommandExecutionSupport {
                     leftRows,
                     rightTables.get(0),
                     rightTableRows.get(0),
-                    statement
+                    statement,
+                    indexesByTable,
+                    statisticsByTable
             );
         }
 
@@ -182,7 +215,9 @@ final class SelectCommandExecutionSupport {
                 leftRows,
                 rightTables,
                 rightTableRows,
-                statement
+                statement,
+                indexesByTable,
+                statisticsByTable
         );
     }
 

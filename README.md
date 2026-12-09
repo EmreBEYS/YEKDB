@@ -1299,7 +1299,7 @@ mvn clean package
 Start the terminal:
 
 ```bash
-java -jar target/yekdb-1.0.21.jar
+java -jar target/yekdb-1.0.22.jar
 ```
 
 The default data directory is:
@@ -1318,7 +1318,7 @@ Example:
 
 ```bash
 java -Dyekdb.data.dir=/path/to/yekdb/data \
-     -jar target/yekdb-1.0.21.jar
+     -jar target/yekdb-1.0.22.jar
 ```
 
 For a repeatable V1 walkthrough, start with an empty data directory and pipe or paste `demo/YEKDB_V1_Demo.sql` into the terminal.
@@ -2525,6 +2525,19 @@ safely fall back to the V1 rule-based planner with an explicit reason.
 
 See `docs/Design/YEKDB_01-08_Cost_Based_Query_Optimizer.md` for the formulas and compatibility
 guarantees.
+
+### Sprint 01-09 — JOIN order and physical algorithms
+
+Sprint 01-09 completes the second query-optimization stage for `v1.0.22`. Equality JOINs compare
+nested-loop, eligible B+ Tree index nested-loop and hash JOIN costs. Independent INNER JOIN branches
+may be reordered by estimated cardinality; dependent JOIN chains and every outer JOIN retain their
+original order. Unsupported shapes safely use the established nested-loop path.
+
+JOIN-aware `EXPLAIN` reports the selected order, algorithm, index, estimated rows and cost for every
+step. `EXPLAIN ANALYZE` appends actual row count, duration, row-estimation error and a cost/time
+comparison. See `docs/Design/YEKDB_01-09_JOIN_Optimization.md`,
+`docs/Benchmarks/YEKDB_1.0.22_JOIN_Algorithms.md` and
+`docs/Releases/YEKDB_1.0.22_Release_Notes.md`.
 
 ## Roadmap
 

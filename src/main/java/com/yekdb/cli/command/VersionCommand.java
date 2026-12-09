@@ -8,7 +8,7 @@ import java.util.List;
 
 public final class VersionCommand implements CliCommand {
 
-    public static final String VERSION = "1.0.21";
+    public static final String VERSION = "1.0.22";
 
     @Override
     public String name() {
