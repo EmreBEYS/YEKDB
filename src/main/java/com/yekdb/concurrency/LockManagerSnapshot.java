@@ -164,7 +164,10 @@ public record LockManagerSnapshot(
     public record OwnerState(
             String ownerId,
             int sharedHoldCount,
-            int exclusiveHoldCount
+            int exclusiveHoldCount,
+            int intentionSharedHoldCount,
+            int intentionExclusiveHoldCount,
+            int sharedIntentionExclusiveHoldCount
     ) {
 
         public OwnerState {
@@ -175,16 +178,40 @@ public record LockManagerSnapshot(
             );
 
             if (sharedHoldCount < 0
-                    || exclusiveHoldCount < 0) {
+                    || exclusiveHoldCount < 0
+                    || intentionSharedHoldCount < 0
+                    || intentionExclusiveHoldCount < 0
+                    || sharedIntentionExclusiveHoldCount < 0) {
                 throw new IllegalArgumentException(
                         "Hold counts cannot be negative."
                 );
             }
         }
 
+        /**
+         * V1 S/X snapshot source compatibility constructor.
+         */
+        public OwnerState(
+                String ownerId,
+                int sharedHoldCount,
+                int exclusiveHoldCount
+        ) {
+            this(
+                    ownerId,
+                    sharedHoldCount,
+                    exclusiveHoldCount,
+                    0,
+                    0,
+                    0
+            );
+        }
+
         public int getHoldCount() {
             return sharedHoldCount
-                    + exclusiveHoldCount;
+                    + exclusiveHoldCount
+                    + intentionSharedHoldCount
+                    + intentionExclusiveHoldCount
+                    + sharedIntentionExclusiveHoldCount;
         }
 
         public LockMode getEffectiveMode() {
@@ -193,7 +220,21 @@ public record LockManagerSnapshot(
                 return LockMode.EXCLUSIVE;
             }
 
-            return LockMode.SHARED;
+            if (sharedIntentionExclusiveHoldCount > 0
+                    || (sharedHoldCount > 0
+                    && intentionExclusiveHoldCount > 0)) {
+                return LockMode.SHARED_INTENTION_EXCLUSIVE;
+            }
+
+            if (sharedHoldCount > 0) {
+                return LockMode.SHARED;
+            }
+
+            if (intentionExclusiveHoldCount > 0) {
+                return LockMode.INTENTION_EXCLUSIVE;
+            }
+
+            return LockMode.INTENTION_SHARED;
         }
     }
 

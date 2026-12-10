@@ -7,8 +7,8 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2089%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--07-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2114%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--10-blueviolet)
 
 ---
 
@@ -154,7 +154,7 @@ and compatibility contract before storage or query behavior changes.
 - Transaction access modes: `READ ONLY` and `READ WRITE`
 - Runtime transaction isolation policies: `READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ`, and `SERIALIZABLE`
 - ACID durability log with transaction begin and completion records
-- Table-level write isolation for concurrent DML protection
+- Row-level write isolation for concurrent UPDATE/DELETE operations
 - Recovery log parsing for incomplete transaction detection
 - Automatic recovery rollback decision logging on database selection
 - End-to-end ACID integration regression coverage
@@ -167,6 +167,9 @@ and compatibility contract before storage or query behavior changes.
 - Non-recursive nested procedure execution
 - Procedure lifecycle and execution regression coverage
 - Shared and exclusive table-level locking across concurrent sessions
+- Shared and exclusive row locks keyed by table and stable logical record ID
+- IS/IX/SIX multi-granularity compatibility with V1 table S/X locks
+- Configurable row-to-table lock escalation
 - Reentrant lock acquisition with owner-level hold counts
 - Statement-scoped and transaction-scoped read-lock lifecycles
 - Configurable lock timeout and interrupt-aware waiting
@@ -2281,7 +2284,7 @@ Concurrency behavior:
 Known limitations:
 
 - Locking is JVM-local and is not distributed across processes or machines.
-- Lock granularity is table-level; row-level and page-level locking are future extensions.
+- This V1 concurrency baseline was table-granular; Sprint 01-10 adds row locking while page locking remains future work.
 - MVCC and snapshot isolation are not part of Sprint 00-35.
 - Locks are runtime state and are not persisted across process restarts.
 
@@ -2314,7 +2317,7 @@ Known limitations:
 
 - `READ UNCOMMITTED` intentionally permits dirty reads.
 - Locking and deadlock history remain JVM-local and in-memory.
-- Isolation is table-granular; row/page locks, MVCC and snapshot isolation are future work.
+- SELECT isolation remains table-granular; row reads in the lock API, page locks, MVCC and snapshot isolation are future extensions.
 
 ## Sprint 00-37 Summary
 
@@ -2539,6 +2542,15 @@ comparison. See `docs/Design/YEKDB_01-09_JOIN_Optimization.md`,
 `docs/Benchmarks/YEKDB_1.0.22_JOIN_Algorithms.md` and
 `docs/Releases/YEKDB_1.0.22_Release_Notes.md`.
 
+### Sprint 01-10 — Row-level locking
+
+Sprint 01-10 adds stable table-plus-record row resources, shared/exclusive row locks, IS/IX/SIX
+multi-granularity compatibility, transaction-scoped lock cleanup and configurable escalation to
+table S/X locks. UPDATE and DELETE acquire matching row X locks before physical mutation, allowing
+transactions that change different rows to proceed independently. The global wait-for graph now
+captures cycles that cross row and table resources while the V1 table-lock APIs and S/X behavior
+remain source compatible. See `docs/Design/YEKDB_01-10_Row_Level_Locking.md`.
+
 ## Roadmap
 
 ### Completed / Established
@@ -2629,7 +2641,7 @@ comparison. See `docs/Design/YEKDB_01-09_JOIN_Optimization.md`,
 - Extended `ALTER COLUMN` operations such as type/default changes
 - Further physical storage and free-space management
 - Persistent index storage / recovery improvements
-- Row/page-level locking and MVCC
+- Page-level locking and MVCC
 - Client/server architecture
 - Cost-based query planning, statistics, and optimization improvements
 - Additional terminal commands and administration features

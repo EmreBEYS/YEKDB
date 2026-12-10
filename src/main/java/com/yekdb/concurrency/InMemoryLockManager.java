@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
@@ -790,7 +791,13 @@ public final class InMemoryLockManager
                                             entry.getValue()
                                                     .getSharedCount(),
                                             entry.getValue()
-                                                    .getExclusiveCount()
+                                                    .getExclusiveCount(),
+                                            entry.getValue()
+                                                    .count(LockMode.INTENTION_SHARED),
+                                            entry.getValue()
+                                                    .count(LockMode.INTENTION_EXCLUSIVE),
+                                            entry.getValue()
+                                                    .count(LockMode.SHARED_INTENTION_EXCLUSIVE)
                                     )
                             )
                             .toList();
@@ -836,58 +843,77 @@ public final class InMemoryLockManager
 
     private static final class OwnerHold {
 
-        private int sharedCount;
-        private int exclusiveCount;
+        private final Map<LockMode, Integer> counts =
+                new EnumMap<>(LockMode.class);
 
         private void acquire(
                 LockMode mode
         ) {
 
-            if (mode == LockMode.SHARED) {
-                sharedCount++;
-            } else {
-                exclusiveCount++;
-            }
+            counts.merge(mode, 1, Integer::sum);
         }
 
         private void release(
                 LockMode mode
         ) {
 
-            if (mode == LockMode.SHARED
-                    && sharedCount > 0) {
-                sharedCount--;
+            Integer count = counts.get(mode);
+
+            if (count == null || count == 0) {
+                return;
             }
 
-            if (mode == LockMode.EXCLUSIVE
-                    && exclusiveCount > 0) {
-                exclusiveCount--;
+            if (count == 1) {
+                counts.remove(mode);
+            } else {
+                counts.put(mode, count - 1);
             }
         }
 
         private LockMode effectiveMode() {
 
-            if (exclusiveCount > 0) {
+            if (count(LockMode.EXCLUSIVE) > 0) {
                 return LockMode.EXCLUSIVE;
             }
 
-            return LockMode.SHARED;
+            if (count(LockMode.SHARED_INTENTION_EXCLUSIVE) > 0
+                    || (count(LockMode.SHARED) > 0
+                    && count(LockMode.INTENTION_EXCLUSIVE) > 0)) {
+                return LockMode.SHARED_INTENTION_EXCLUSIVE;
+            }
+
+            if (count(LockMode.SHARED) > 0) {
+                return LockMode.SHARED;
+            }
+
+            if (count(LockMode.INTENTION_EXCLUSIVE) > 0) {
+                return LockMode.INTENTION_EXCLUSIVE;
+            }
+
+            return LockMode.INTENTION_SHARED;
         }
 
         private int getHoldCount() {
-            return sharedCount + exclusiveCount;
+            return counts.values()
+                    .stream()
+                    .mapToInt(Integer::intValue)
+                    .sum();
         }
 
         private int getSharedCount() {
-            return sharedCount;
+            return count(LockMode.SHARED);
         }
 
         private int getExclusiveCount() {
-            return exclusiveCount;
+            return count(LockMode.EXCLUSIVE);
         }
 
         private boolean isEmpty() {
             return getHoldCount() == 0;
+        }
+
+        private int count(LockMode mode) {
+            return counts.getOrDefault(mode, 0);
         }
     }
 
