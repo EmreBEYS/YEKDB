@@ -78,6 +78,7 @@ import com.yekdb.transaction.TransactionDurabilityLog;
 import com.yekdb.transaction.TransactionIsolationLevel;
 import com.yekdb.transaction.TransactionManager;
 import com.yekdb.transaction.TransactionRecoveryManager;
+import com.yekdb.transaction.TransactionRowLockManager;
 import com.yekdb.transaction.TransactionSavepointInfo;
 import com.yekdb.transaction.TransactionTableReadLock;
 import com.yekdb.transaction.TransactionTableReadLockManager;
@@ -235,6 +236,9 @@ public final class QueryExecutor implements AutoCloseable {
     private final TransactionTableReadLockManager readLockManager;
 
     private final Map<String, TransactionTableReadLock> heldReadLocks;
+
+    /** Sprint 01-10 satir S/X ve IS/IX escalation yonetimi. */
+    private final TransactionRowLockManager rowLockManager;
 
     private final String transactionLockOwnerId;
 
@@ -495,6 +499,9 @@ public final class QueryExecutor implements AutoCloseable {
 
         this.heldReadLocks =
                 new HashMap<>();
+
+        this.rowLockManager =
+                new TransactionRowLockManager();
 
         this.transactionLockOwnerId =
                 UUID.randomUUID().toString();
@@ -2504,6 +2511,7 @@ public final class QueryExecutor implements AutoCloseable {
 
         return executeDmlStatement(
                 command.getTableName(),
+                false,
                 () -> executeInsertInternal(
                         command
                 )
@@ -2562,6 +2570,7 @@ public final class QueryExecutor implements AutoCloseable {
 
         return executeDmlStatement(
                 command.getTableName(),
+                true,
                 () -> executeUpdateInternal(
                         command
                 )
@@ -2594,7 +2603,11 @@ public final class QueryExecutor implements AutoCloseable {
                             indexesForTable(
                                     command.getTableName()
                             ),
-                            transactionManager
+                            transactionManager,
+                            recordId -> acquireRowWriteLock(
+                                    command.getTableName(),
+                                    recordId
+                            )
                     );
         }
 
@@ -2620,7 +2633,11 @@ public final class QueryExecutor implements AutoCloseable {
                                 indexesForTable(
                                         command.getTableName()
                                 ),
-                                transactionManager
+                                transactionManager,
+                                recordId -> acquireRowWriteLock(
+                                        command.getTableName(),
+                                        recordId
+                                )
                         );
 
         triggerExecutionSupport.executeUpdateTriggers(
@@ -2643,6 +2660,7 @@ public final class QueryExecutor implements AutoCloseable {
 
         return executeDmlStatement(
                 command.getTableName(),
+                true,
                 () -> executeDeleteInternal(
                         command
                 )
@@ -2675,7 +2693,11 @@ public final class QueryExecutor implements AutoCloseable {
                             indexesForTable(
                                     command.getTableName()
                             ),
-                            transactionManager
+                            transactionManager,
+                            recordId -> acquireRowWriteLock(
+                                    command.getTableName(),
+                                    recordId
+                            )
                     );
         }
 
@@ -2701,7 +2723,11 @@ public final class QueryExecutor implements AutoCloseable {
                                 indexesForTable(
                                         command.getTableName()
                                 ),
-                                transactionManager
+                                transactionManager,
+                                recordId -> acquireRowWriteLock(
+                                        command.getTableName(),
+                                        recordId
+                                )
                         );
 
         triggerExecutionSupport.executeDeleteTriggers(
@@ -2724,6 +2750,7 @@ public final class QueryExecutor implements AutoCloseable {
      */
     private ExecuteResult executeDmlStatement(
             String tableName,
+            boolean rowLevelWrite,
             Supplier<ExecuteResult> operation
     ) {
 
@@ -2761,9 +2788,11 @@ public final class QueryExecutor implements AutoCloseable {
 
         try {
 
-            acquireWriteLock(
-                    tableName
-            );
+            if (rowLevelWrite) {
+                acquireRowWriteIntent(tableName);
+            } else {
+                acquireWriteLock(tableName);
+            }
 
             ExecuteResult result =
                     operation.get();
@@ -2891,8 +2920,45 @@ public final class QueryExecutor implements AutoCloseable {
 
     private void releaseAllTransactionLocks() {
 
+        rowLockManager.releaseAll(transactionLockOwnerId);
         releaseAllReadLocks();
         releaseAllWriteLocks();
+    }
+
+    private void acquireRowWriteIntent(String tableName) {
+        Database database = requireCurrentDatabase();
+        rowLockManager.acquireWriteIntent(
+                database.getDatabasePath(),
+                tableName,
+                transactionLockOwnerId,
+                transactionLockTimeout.isZero()
+                        ? null
+                        : transactionLockTimeout
+        );
+    }
+
+    private void acquireRowWriteLock(
+            String tableName,
+            long recordId
+    ) {
+        Database database = requireCurrentDatabase();
+        if (transactionLockTimeout.isZero()) {
+            rowLockManager.acquireExclusive(
+                    database.getDatabasePath(),
+                    tableName,
+                    recordId,
+                    transactionLockOwnerId
+            );
+            return;
+        }
+
+        rowLockManager.acquireExclusive(
+                database.getDatabasePath(),
+                tableName,
+                recordId,
+                transactionLockOwnerId,
+                transactionLockTimeout
+        );
     }
     private void rollbackFailedDmlStatement(
             boolean implicitTransaction,

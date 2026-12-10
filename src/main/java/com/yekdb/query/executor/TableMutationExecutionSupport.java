@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.LongConsumer;
 
 /**
  * INSERT, UPDATE ve DELETE işlemlerinin ortak fiziksel storage
@@ -169,7 +170,24 @@ final class TableMutationExecutionSupport {
             List<Index<?>> indexes,
             TransactionManager transactionManager
     ) {
+        return executeUpdate(
+                tableManager,
+                command,
+                indexes,
+                transactionManager,
+                ignored -> { }
+        );
+    }
+
+    ExecuteResult executeUpdate(
+            TableManager tableManager,
+            UpdateCommand command,
+            List<Index<?>> indexes,
+            TransactionManager transactionManager,
+            LongConsumer rowLockAcquirer
+    ) {
         Objects.requireNonNull(command, "UpdateCommand cannot be null.");
+        Objects.requireNonNull(rowLockAcquirer, "RowLockAcquirer cannot be null.");
 
         Table table = requireTable(tableManager, command.getTableName());
         StorageEngine storageEngine = createStorageEngine(tableManager, table);
@@ -187,6 +205,10 @@ final class TableMutationExecutionSupport {
                             recordManager
                     )
                             : List.of();
+
+            snapshots.forEach(snapshot ->
+                    rowLockAcquirer.accept(snapshot.recordId())
+            );
 
             int updatedRowCount = updateExecutor.execute(
                     table,
@@ -250,7 +272,24 @@ final class TableMutationExecutionSupport {
             List<Index<?>> indexes,
             TransactionManager transactionManager
     ) {
+        return executeDelete(
+                tableManager,
+                command,
+                indexes,
+                transactionManager,
+                ignored -> { }
+        );
+    }
+
+    ExecuteResult executeDelete(
+            TableManager tableManager,
+            DeleteCommand command,
+            List<Index<?>> indexes,
+            TransactionManager transactionManager,
+            LongConsumer rowLockAcquirer
+    ) {
         Objects.requireNonNull(command, "DeleteCommand cannot be null.");
+        Objects.requireNonNull(rowLockAcquirer, "RowLockAcquirer cannot be null.");
 
         Table table = requireTable(tableManager, command.getTableName());
         StorageEngine storageEngine = createStorageEngine(tableManager, table);
@@ -268,6 +307,10 @@ final class TableMutationExecutionSupport {
                             recordManager
                     )
                             : List.of();
+
+            snapshots.forEach(snapshot ->
+                    rowLockAcquirer.accept(snapshot.recordId())
+            );
 
             int deletedRowCount = deleteExecutor.execute(
                     table,
