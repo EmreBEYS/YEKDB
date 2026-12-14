@@ -35,10 +35,7 @@ class TransactionManagerTest {
         TransactionContext transaction =
                 manager.begin();
 
-        assertEquals(
-                1L,
-                transaction.getTransactionId()
-        );
+        assertTrue(transaction.getTransactionId() > 0);
 
         assertEquals(
                 TransactionStatus.ACTIVE,

@@ -141,7 +141,7 @@ public final class ConstraintValidator {
         try {
 
             activeRecords =
-                    recordManager.getActiveRecords();
+                    recordManager.getConstraintRecords();
 
         } catch (IOException exception) {
 
@@ -174,7 +174,7 @@ public final class ConstraintValidator {
             try {
 
                 existingRow =
-                        recordManager.getRow(
+                        recordManager.isMvcc() ? com.yekdb.storage.record.RowSerializer.deserialize(record.getData()) : recordManager.getRow(
                                 recordId
                         );
 
@@ -325,7 +325,7 @@ public final class ConstraintValidator {
 
             activeRecords =
                     recordManager
-                            .getActiveRecords();
+                            .getConstraintRecords();
 
         } catch (IOException exception) {
 
@@ -357,7 +357,7 @@ public final class ConstraintValidator {
             try {
 
                 existingRow =
-                        recordManager.getRow(
+                        recordManager.isMvcc() ? com.yekdb.storage.record.RowSerializer.deserialize(record.getData()) : recordManager.getRow(
                                 recordId
                         );
 

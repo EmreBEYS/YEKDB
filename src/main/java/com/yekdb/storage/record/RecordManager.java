@@ -26,6 +26,245 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class RecordManager {
 
+    private com.yekdb.transaction.TransactionManager mvccReader;
+
+    private com.yekdb.transaction.TransactionManager mvccManager() {
+        var current = com.yekdb.transaction.TransactionManager.currentMvccManager();
+        if (current != null) return current;
+        var directory = pageManager.getDataFilePath().toAbsolutePath().getParent();
+        if (!com.yekdb.transaction.TransactionManager.isMvccDatabase(directory)) return null;
+        if (mvccReader == null) {
+            mvccReader = new com.yekdb.transaction.TransactionManager();
+            mvccReader.enableMvcc(directory);
+        }
+        return mvccReader;
+    }
+
+    public boolean isMvcc() { return mvccManager() != null; }
+
+    /** Uniqueness is checked against current keys, including other in-flight writers. */
+    public synchronized List<Record> getConstraintRecords() throws IOException {
+        if (!isMvcc()) return getActiveRecords();
+        var manager = mvccManager();
+        long own = manager.currentSnapshot().transactionId();
+        List<Record> records = new ArrayList<>();
+        for (Record record : getAllRecords()) {
+            if (record.isDeleted()) continue;
+            if (!record.isVersioned()) { records.add(record); continue; }
+            var created = manager.getTransactionStatus(record.getXmin());
+            if (record.getXmin() != 0 && created != com.yekdb.transaction.TransactionStatus.COMMITTED
+                    && created != com.yekdb.transaction.TransactionStatus.ACTIVE) continue;
+            long xmax = record.getXmax();
+            if (xmax != 0 && (xmax == own
+                    || manager.getTransactionStatus(xmax) == com.yekdb.transaction.TransactionStatus.COMMITTED)) continue;
+            records.add(record);
+        }
+        return List.copyOf(records);
+    }
+
+    /** FK checks must not accept a parent deleted since an older repeatable-read snapshot. */
+    public synchronized List<Record> getLatestRecords() throws IOException {
+        if (!isMvcc()) return getActiveRecords();
+        var locations = versionLocations();
+        var ids = new java.util.LinkedHashSet<Long>(); locations.forEach(l -> ids.add(l.record().getRecordId()));
+        var snapshot = mvccManager().latestSnapshot();
+        List<Record> records = new ArrayList<>();
+        for (long id : ids) {
+            var location = visibleVersion(id, locations, snapshot);
+            if (location != null) records.add(location.record());
+        }
+        return List.copyOf(records);
+    }
+
+    private com.yekdb.transaction.TransactionManager mvccWriter() {
+        var manager = com.yekdb.transaction.TransactionManager.currentMvccManager();
+        if (manager == null || !manager.hasActiveTransaction())
+            throw new IllegalStateException("MVCC write requires a bound active transaction");
+        if (manager.isReadOnlyTransactionActive()) throw new IllegalStateException("READ ONLY transaction");
+        return manager;
+    }
+
+    private List<RecordLocation> versionLocations() throws IOException {
+        List<RecordLocation> result = new ArrayList<>();
+        for (int pageId = 0; pageId < pageManager.getPageCount(); pageId++) {
+            Page page = pageManager.readPage(pageId);
+            if (page.getHeader().getPageType() != recordPageType) continue;
+            int offset = 0, slot = 0;
+            while (offset < page.getHeader().getUsedBytes()) {
+                int size = calculateRecordSize(page, offset);
+                Record record = RecordSerializer.deserialize(Arrays.copyOfRange(page.getPayload(), offset, offset + size));
+                result.add(new RecordLocation(page, offset, size, slot++, record));
+                offset += size;
+            }
+        }
+        return result;
+    }
+
+    private RecordLocation versionHead(long id, List<RecordLocation> locations) {
+        var referenced = new java.util.HashSet<RecordId>();
+        boolean versioned = false;
+        for (var location : locations) {
+            var record = location.record();
+            if (record.getRecordId() == id && record.isVersioned()) versioned = true;
+            if (record.getRecordId() == id && record.isVersioned() && record.getPreviousVersion() != null)
+                referenced.add(record.getPreviousVersion());
+        }
+        RecordLocation head = null;
+        for (var location : locations) {
+            if (location.record().getRecordId() == id && location.record().isVersioned()
+                    && !referenced.contains(location.getRecordId())) {
+                if (head != null) throw new IllegalStateException("Branched MVCC chain for record " + id);
+                head = location;
+            }
+        }
+        if (head == null && versioned) throw new IllegalStateException("Cyclic MVCC version chain");
+        return head;
+    }
+
+    private RecordLocation visibleVersion(long id, List<RecordLocation> locations) {
+        return visibleVersion(id, locations, mvccManager().currentSnapshot());
+    }
+
+    private RecordLocation visibleVersion(long id, List<RecordLocation> locations,
+            com.yekdb.transaction.MvccSnapshot snapshot) {
+        var head = versionHead(id, locations);
+        if (head == null) {
+            return locations.stream().filter(l -> l.record().getRecordId() == id && !l.record().isDeleted())
+                    .findFirst().orElse(null);
+        }
+        var manager = mvccManager();
+        var visibility = new com.yekdb.transaction.MvccVisibilityManager(manager::getTransactionStatus);
+        var byId = new java.util.HashMap<RecordId, RecordLocation>();
+        locations.forEach(l -> byId.put(l.getRecordId(), l));
+        var seen = new java.util.HashSet<RecordId>();
+        while (head != null) {
+            if (!seen.add(head.getRecordId())) throw new IllegalStateException("Cyclic MVCC version chain");
+            var record = head.record();
+            if (record.getRecordId() != id) throw new IllegalStateException("Cross-row MVCC reference");
+            if (!record.isDeleted() && visibility.isVisible(record.getXmin(), record.getXmax(), snapshot)) return head;
+            RecordId previous = record.getPreviousVersion();
+            head = previous == null ? null : byId.get(previous);
+            if (previous != null && head == null) throw new IllegalStateException("Broken MVCC reference");
+        }
+        return null;
+    }
+
+    /** New records use the existing page, slot, WAL and buffer-pool path. */
+    private RecordLocation appendVersion(Record record) throws IOException {
+        byte[] bytes = RecordSerializer.serialize(record);
+        if (bytes.length > Page.PAYLOAD_SIZE) throw new IllegalArgumentException("MVCC row exceeds page capacity");
+        var reusable = findReusableDeletedLocation(bytes.length);
+        // Only GC-detached tombstones are reusable. Preserve the logical ID high-water mark.
+        if (reusable != null && reusable.record().getRecordId() <= record.getRecordId()) {
+            replaceRecordInPage(reusable, bytes);
+            pageManager.writePage(reusable.page()); pageManager.sync();
+            return new RecordLocation(reusable.page(), reusable.offset(), bytes.length, reusable.slotId(), record);
+        }
+        Page page = findPageWithEnoughSpace(bytes.length);
+        int slot = page.getHeader().getRecordCount(), offset = page.getHeader().getUsedBytes();
+        appendRecordToPage(page, bytes);
+        pageManager.writePage(page);
+        pageManager.sync();
+        return new RecordLocation(page, offset, bytes.length, slot, record);
+    }
+
+    private void rewriteVersion(RecordId id, Record record) throws IOException {
+        // Reload after every append: two locations may share a physical page.
+        RecordLocation location = requirePhysicalLocation(id);
+        replaceRecordInPage(location, RecordSerializer.serialize(record));
+        pageManager.writePage(location.page());
+        pageManager.sync();
+    }
+
+    private void registerVersionUndo(RecordId added, RecordId previous, long oldXmax) {
+        var manager = mvccWriter();
+        var file = pageManager.getDataFilePath();
+        manager.registerUndoAction(() -> {
+            if (pageManager.isOpen()) {
+                try { undoVersion(added, previous, oldXmax); }
+                catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+                return;
+            }
+            var engine = new com.yekdb.storage.StorageEngine(file);
+            try {
+                engine.initialize();
+                var records = new RecordManager(engine.getPageManager(), recordPageType, false);
+                records.undoVersion(added, previous, oldXmax);
+            } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            finally { try { engine.shutdown(); } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }
+        });
+    }
+
+    private synchronized void undoVersion(RecordId added, RecordId previous, long oldXmax) throws IOException {
+        if (added != null) {
+            Record record = requirePhysicalLocation(added).record();
+            record.markAsDeleted(); rewriteVersion(added, record);
+        }
+        if (previous != null) {
+            Record record = requirePhysicalLocation(previous).record();
+            record.setVersion(record.getXmin(), oldXmax, record.getPreviousVersion());
+            rewriteVersion(previous, record);
+        }
+    }
+
+    private void mutateVersion(long id, Row row, boolean delete) throws IOException {
+        var manager = mvccWriter();
+        var locations = versionLocations();
+        var visible = visibleVersion(id, locations);
+        if (visible == null) throw new IllegalStateException("Record is not visible: " + id);
+        var head = versionHead(id, locations);
+        // First-committer-wins, including a version deleted after this snapshot.
+        if (head != null) {
+            var status = manager.getTransactionStatus(head.record().getXmin());
+            if (!head.record().isDeleted() && status != com.yekdb.transaction.TransactionStatus.ROLLED_BACK
+                    && !head.getRecordId().equals(visible.getRecordId()))
+                throw new IllegalStateException("MVCC write conflict: retry transaction");
+        }
+        Record old = visible.record();
+        long xid = manager.getActiveTransaction().orElseThrow().getTransactionId();
+        if (old.getXmax() != 0 && old.getXmax() != xid
+                && manager.getTransactionStatus(old.getXmax()) != com.yekdb.transaction.TransactionStatus.ROLLED_BACK)
+            throw new IllegalStateException("MVCC write conflict: row already changed");
+        // Migrate a legacy row by copying it, so a full legacy page never grows in place.
+        if (!old.isVersioned()) {
+            Record frozen = new Record(id, old.getData()); frozen.setVersion(0, 0, null);
+            var copy = appendVersion(frozen);
+            old.markAsDeleted(); rewriteVersion(visible.getRecordId(), old);
+            visible = copy; old = frozen;
+        }
+        long oldXmax = old.getXmax();
+        RecordId added = null;
+        if (!delete) {
+            Record next = new Record(id, RowSerializer.serialize(row));
+            next.setVersion(xid, 0, head == null ? visible.getRecordId() : head.getRecordId());
+            added = appendVersion(next).getRecordId();
+        }
+        registerVersionUndo(added, visible.getRecordId(), oldXmax);
+        old.setVersion(old.getXmin(), xid, old.getPreviousVersion());
+        rewriteVersion(visible.getRecordId(), old);
+    }
+
+    /** Inspect historical versions using the same physical RecordId addresses as V1. */
+    public synchronized List<VersionedRow> getVersionChain(long id) throws IOException {
+        var locations = versionLocations();
+        var head = versionHead(id, locations);
+        var byId = new java.util.HashMap<RecordId, RecordLocation>();
+        locations.forEach(l -> byId.put(l.getRecordId(), l));
+        List<VersionedRow> result = new ArrayList<>();
+        var seen = new java.util.HashSet<RecordId>();
+        while (head != null) {
+            if (!seen.add(head.getRecordId())) throw new IllegalStateException("Cyclic MVCC chain");
+            Record record = head.record();
+            if (record.getRecordId() != id) throw new IllegalStateException("Cross-row MVCC reference");
+            result.add(new VersionedRow(id, record.getXmin(), record.getXmax(), record.getPreviousVersion(),
+                    RowSerializer.deserialize(record.getData())));
+            var previous = record.getPreviousVersion();
+            head = previous == null ? null : byId.get(previous);
+            if (previous != null && head == null) throw new IllegalStateException("Broken MVCC chain");
+        }
+        return List.copyOf(result);
+    }
+
     /**
      * RecordSerializer formatında dataLength alanının başlangıç offseti.
      *
@@ -143,6 +382,14 @@ public final class RecordManager {
                 recordId,
                 rowBytes
         );
+
+        if (isMvcc()) {
+            var manager = mvccWriter();
+            record.setVersion(manager.getActiveTransaction().orElseThrow().getTransactionId(), 0, null);
+            var location = appendVersion(record);
+            registerVersionUndo(location.getRecordId(), null, 0);
+            return location;
+        }
 
         byte[] recordBytes =
                 RecordSerializer.serialize(record);
@@ -435,6 +682,11 @@ public final class RecordManager {
             Row newRow
     ) throws IOException {
 
+        if (isMvcc()) {
+            mutateVersion(location.record().getRecordId(), newRow, false);
+            return;
+        }
+
         Objects.requireNonNull(
                 location,
                 "RecordLocation cannot be null."
@@ -604,6 +856,11 @@ public final class RecordManager {
     private void deleteAtLocation(
             RecordLocation location
     ) throws IOException {
+
+        if (isMvcc()) {
+            mutateVersion(location.record().getRecordId(), null, true);
+            return;
+        }
 
         Objects.requireNonNull(
                 location,
@@ -782,6 +1039,18 @@ public final class RecordManager {
     public synchronized List<Record> getActiveRecords()
             throws IOException {
 
+        if (isMvcc()) {
+            var locations = versionLocations();
+            var ids = new java.util.LinkedHashSet<Long>();
+            locations.forEach(l -> ids.add(l.record().getRecordId()));
+            List<Record> visible = new ArrayList<>();
+            for (long id : ids) {
+                var location = visibleVersion(id, locations);
+                if (location != null) visible.add(location.record());
+            }
+            return List.copyOf(visible);
+        }
+
         List<Record> activeRecords = new ArrayList<>();
 
         for (Record record : getAllRecords()) {
@@ -866,6 +1135,32 @@ public final class RecordManager {
      * Each modified page follows the normal WAL and sync path.
      */
     public synchronized VacuumResult vacuum() throws IOException {
+        if (isMvcc()) {
+            var manager = mvccManager();
+            // Conservative horizon: savepoint undo may need any older version of an active writer.
+            if (!manager.getActiveSnapshots().isEmpty()) return new VacuumResult(0, 0, 0, 0);
+            var locations = versionLocations();
+            var ids = new java.util.LinkedHashSet<Long>();
+            locations.forEach(l -> ids.add(l.record().getRecordId()));
+            var keep = new java.util.HashSet<RecordId>();
+            for (long id : ids) {
+                var visible = visibleVersion(id, locations);
+                if (visible == null) continue;
+                keep.add(visible.getRecordId());
+                if (visible.record().isVersioned()) {
+                    Record record = visible.record();
+                    record.setVersion(record.getXmin(), record.getXmax(), null);
+                    rewriteVersion(visible.getRecordId(), record);
+                }
+            }
+            for (var location : locations) {
+                if (!keep.contains(location.getRecordId()) && location.record().isVersioned()) {
+                    Record dead = new Record(location.record().getRecordId(), location.record().getData());
+                    dead.markAsDeleted();
+                    rewriteVersion(location.getRecordId(), dead);
+                }
+            }
+        }
         int pageCount = pageManager.getPageCount();
         int scanned = 0;
         int empty = 0;
@@ -931,6 +1226,7 @@ public final class RecordManager {
                         Arrays.copyOfRange(page.getPayload(), offset, offset + size)
                 );
                 if (record.isDeleted()
+                        && (!isMvcc() || !record.isVersioned())
                         && page.getHeader().getUsedBytes() - size + requiredBytes
                         <= Page.PAYLOAD_SIZE) {
                     return new RecordLocation(page, offset, size, slotId, record);
@@ -1023,6 +1319,8 @@ public final class RecordManager {
     private RecordLocation findRecordLocation(
             long recordId
     ) throws IOException {
+
+        if (isMvcc()) return visibleVersion(recordId, versionLocations());
 
         int pageCount = pageManager.getPageCount();
 

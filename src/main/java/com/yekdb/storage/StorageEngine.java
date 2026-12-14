@@ -38,6 +38,10 @@ import java.util.Objects;
  */
 public final class StorageEngine {
 
+    private static final java.util.concurrent.ConcurrentHashMap<Path, java.util.concurrent.locks.ReentrantLock>
+            MVCC_FILE_LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private java.util.concurrent.locks.ReentrantLock mvccFileLock;
+
     private final DataFile dataFile;
 
     private DatabaseHeader databaseHeader;
@@ -142,6 +146,19 @@ public final class StorageEngine {
             return;
         }
 
+        Path normalized = dataFile.getFilePath().toAbsolutePath().normalize();
+        if (com.yekdb.transaction.TransactionManager.isMvccDatabase(normalized.getParent())) {
+            // Reentrant database I/O latch also covers nested FK/trigger table opens.
+            mvccFileLock = MVCC_FILE_LOCKS.computeIfAbsent(normalized.getParent(),
+                    ignored -> new java.util.concurrent.locks.ReentrantLock(true));
+            try { mvccFileLock.lockInterruptibly(); }
+            catch (InterruptedException e) {
+                mvccFileLock = null;
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while waiting for the MVCC I/O latch", e);
+            }
+        }
+
         try {
             dataFile.open();
 
@@ -201,6 +218,7 @@ public final class StorageEngine {
         } catch (Exception exception) {
 
             closeAfterInitializationFailure();
+            if (mvccFileLock != null) { mvccFileLock.unlock(); mvccFileLock = null; }
 
             if (exception instanceof IOException ioException) {
                 throw ioException;
@@ -265,6 +283,7 @@ public final class StorageEngine {
             databaseHeader = null;
             activeWalTransactions.clear();
             dirtyPages.clear();
+            if (mvccFileLock != null) { mvccFileLock.unlock(); mvccFileLock = null; }
         }
 
         if (failure != null) {

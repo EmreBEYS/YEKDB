@@ -7,8 +7,31 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2114%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--10-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2154%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--11-blueviolet)
+
+## Sprint 01-11: MVCC row versions
+
+MVCC is available per database. Start Java with `-Dyekdb.mvcc.enabled=true`, then select
+the database with `USE DATABASE`. Its durable `mvcc-transactions.log` remembers activation
+on later opens. Existing databases retain Sprint 01-10 locking behavior until enabled.
+
+The existing TransactionManager now shares transaction IDs and decisions across sessions.
+MVCC databases persist monotonically increasing IDs and commit/rollback decisions. INSERT,
+UPDATE and DELETE use version metadata (`xmin`, `xmax`, previous physical RecordId) through
+the existing page, WAL and buffer-pool pipeline. READ COMMITTED refreshes its snapshot per
+statement; REPEATABLE READ keeps its BEGIN snapshot. Snapshot readers do not hold row S
+locks, while writers retain row X/intention locks and reject stale-snapshot overwrites.
+
+VACUUM preserves all history while any database snapshot is active, then safely detaches and
+reclaims obsolete versions. Legacy record flags remain readable; older YEKDB binaries cannot
+read the new MVCC flags. In MVCC mode, queries use visibility scans instead of the existing
+head-pointer B+ trees. Physical I/O is serialized briefly within one JVM/database; concurrent
+multi-process access and finer VACUUM horizons remain outside this sprint.
+
+See [progress](PROGRESS.md), [roadmap](ROADMAP.md),
+[technical design in Turkish](docs/Design/YEKDB_01-11_MVCC_Row_Versions.md), and
+[validation](docs/Benchmarks/Sprint_01-11_Validation.md). No merge or release is included.
 
 ---
 

@@ -18,6 +18,22 @@ public class Record {
     private final long recordId;
     private byte[] data;
     private boolean deleted;
+    private long xmin;
+    private long xmax;
+    private RecordId previousVersion;
+    private boolean versioned;
+
+    public boolean isVersioned() { return versioned; }
+    public long getXmin() { return xmin; }
+    public long getXmax() { return xmax; }
+    public RecordId getPreviousVersion() { return previousVersion; }
+    public void setVersion(long xmin, long xmax, RecordId previousVersion) {
+        if (xmin < 0 || xmax < 0) throw new IllegalArgumentException("Negative transaction ID");
+        this.versioned = true;
+        this.xmin = xmin;
+        this.xmax = xmax;
+        this.previousVersion = previousVersion;
+    }
 
     public Record(long recordId, byte[] data) {
         if (recordId < 0) {

@@ -16,6 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QueryExecutorTransactionDurabilityTest {
 
+    private static String txPrefix(List<String> lines, int beginIndex) {
+        String prefix = lines.get(beginIndex).split("\\|", 2)[0];
+        assertTrue(Long.parseLong(prefix.substring("txId=".length())) > 0);
+        return prefix;
+    }
+
     @TempDir
     Path dataDirectory;
 
@@ -47,7 +53,7 @@ class QueryExecutorTransactionDurabilityTest {
             );
 
             assertTrue(
-                    lines.get(1).contains("txId=1|status=ACTIVE")
+                    lines.get(1).contains(txPrefix(lines, 1) + "|status=ACTIVE")
             );
 
             assertTrue(
@@ -55,7 +61,7 @@ class QueryExecutorTransactionDurabilityTest {
             );
 
             assertTrue(
-                    lines.get(2).contains("txId=1|status=COMMITTED")
+                    lines.get(2).contains(txPrefix(lines, 1) + "|status=COMMITTED")
             );
 
             assertTrue(
@@ -107,19 +113,19 @@ class QueryExecutorTransactionDurabilityTest {
             );
 
             assertTrue(
-                    lines.get(1).contains("txId=1|status=ACTIVE")
+                    lines.get(1).contains(txPrefix(lines, 1) + "|status=ACTIVE")
             );
 
             assertTrue(
-                    lines.get(2).contains("txId=1|status=COMMITTED")
+                    lines.get(2).contains(txPrefix(lines, 1) + "|status=COMMITTED")
             );
 
             assertTrue(
-                    lines.get(3).contains("txId=2|status=ACTIVE")
+                    lines.get(3).contains(txPrefix(lines, 3) + "|status=ACTIVE")
             );
 
             assertTrue(
-                    lines.get(4).contains("txId=2|status=ROLLED_BACK")
+                    lines.get(4).contains(txPrefix(lines, 3) + "|status=ROLLED_BACK")
             );
         }
     }
@@ -154,11 +160,11 @@ class QueryExecutorTransactionDurabilityTest {
         );
 
         assertTrue(
-                lines.get(1).contains("txId=1|status=ACTIVE")
+                lines.get(1).contains(txPrefix(lines, 1) + "|status=ACTIVE")
         );
 
         assertTrue(
-                lines.get(2).contains("txId=1|status=ROLLED_BACK")
+                lines.get(2).contains(txPrefix(lines, 1) + "|status=ROLLED_BACK")
         );
     }
 
