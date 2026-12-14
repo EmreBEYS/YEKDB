@@ -13,14 +13,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Session-scope transaction yasam dongusunu yonetir.
  */
 public final class TransactionManager {
 
-    private final AtomicLong transactionIdSequence;
+    private static final TransactionRegistry DEFAULT_REGISTRY = new TransactionRegistry();
+    private static final ThreadLocal<TransactionManager> CURRENT = new ThreadLocal<>();
+    private TransactionRegistry registry = DEFAULT_REGISTRY;
+    private boolean mvccEnabled;
     private final Clock clock;
     private final Deque<TransactionUndoAction> undoActions;
     private final Deque<NamedSavepoint> savepoints;
@@ -43,9 +45,6 @@ public final class TransactionManager {
                         clock,
                         "Clock cannot be null."
                 );
-
-        this.transactionIdSequence =
-                new AtomicLong();
 
         this.undoActions =
                 new ArrayDeque<>();
@@ -71,7 +70,7 @@ public final class TransactionManager {
         );
     }
 
-    public TransactionContext begin(
+    public synchronized TransactionContext begin(
             TransactionAccessMode accessMode,
             TransactionIsolationLevel isolationLevel
     ) {
@@ -84,9 +83,11 @@ public final class TransactionManager {
             );
         }
 
+        Objects.requireNonNull(accessMode, "accessMode");
+        Objects.requireNonNull(isolationLevel, "isolationLevel");
         activeTransaction =
                 new TransactionContext(
-                        transactionIdSequence.incrementAndGet(),
+                        registry.begin(),
                         clock.instant(),
                         Objects.requireNonNull(
                                 accessMode,
@@ -101,11 +102,12 @@ public final class TransactionManager {
         return activeTransaction;
     }
 
-    public TransactionContext commit() {
+    public synchronized TransactionContext commit() {
 
         TransactionContext transaction =
                 requireActiveTransaction();
 
+        registry.complete(transaction.getTransactionId(), TransactionStatus.COMMITTED);
         transaction.markCommitted(
                 clock.instant()
         );
@@ -119,7 +121,7 @@ public final class TransactionManager {
         return transaction;
     }
 
-    public TransactionContext rollback() {
+    public synchronized TransactionContext rollback() {
 
         TransactionContext transaction =
                 requireActiveTransaction();
@@ -130,6 +132,7 @@ public final class TransactionManager {
 
         } finally {
 
+            registry.complete(transaction.getTransactionId(), TransactionStatus.ROLLED_BACK);
             if (transaction.isActive()) {
                 transaction.markRolledBack(
                         clock.instant()
@@ -306,6 +309,49 @@ public final class TransactionManager {
         return getActiveTransaction()
                 .isPresent();
     }
+
+    /** Enable once per database; reopening the database reuses its durable decision journal. */
+    public synchronized void enableMvcc(java.nio.file.Path directory) {
+        if (hasActiveTransaction()) throw new IllegalStateException("Cannot switch MVCC domain in a transaction");
+        registry = TransactionRegistry.database(directory);
+        mvccEnabled = true;
+    }
+
+    public boolean isMvccEnabled() { return mvccEnabled; }
+    public synchronized void selectDatabase(java.nio.file.Path directory, boolean enable) {
+        if (hasActiveTransaction()) throw new IllegalStateException("Cannot switch database in a transaction");
+        if (enable || isMvccDatabase(directory)) enableMvcc(directory);
+        else { registry = DEFAULT_REGISTRY; mvccEnabled = false; }
+    }
+    public static boolean isMvccDatabase(java.nio.file.Path directory) {
+        return java.nio.file.Files.exists(directory.resolve(TransactionRegistry.FILE_NAME));
+    }
+    public TransactionStatus getTransactionStatus(long xid) { return registry.status(xid); }
+    public java.util.Set<Long> getActiveTransactionIds() { return registry.activeIds(); }
+    public MvccSnapshot getSnapshot() {
+        return registry.snapshot(requireActiveTransaction().getTransactionId());
+    }
+    public MvccSnapshot currentSnapshot() {
+        return hasActiveTransaction() ? getSnapshot() : registry.capture(0);
+    }
+    public MvccSnapshot latestSnapshot() {
+        return registry.capture(hasActiveTransaction() ? activeTransaction.getTransactionId() : 0);
+    }
+    public java.util.List<MvccSnapshot> getActiveSnapshots() { return registry.snapshots(); }
+    public static TransactionManager currentMvccManager() {
+        TransactionManager manager = CURRENT.get();
+        return manager != null && manager.mvccEnabled ? manager : null;
+    }
+    /** Lexically bind storage calls to their existing session manager. */
+    public Scope bind() {
+        TransactionManager previous = CURRENT.get();
+        if (previous != this && mvccEnabled && hasActiveTransaction()
+                && activeTransaction.getIsolationLevel() == TransactionIsolationLevel.READ_COMMITTED)
+            registry.refresh(activeTransaction.getTransactionId());
+        CURRENT.set(this);
+        return () -> { if (previous == null) CURRENT.remove(); else CURRENT.set(previous); };
+    }
+    public interface Scope extends AutoCloseable { @Override void close(); }
 
     public boolean isReadOnlyTransactionActive() {
         return getActiveTransaction()

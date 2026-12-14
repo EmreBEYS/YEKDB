@@ -206,9 +206,15 @@ final class TableMutationExecutionSupport {
                     )
                             : List.of();
 
+            boolean mvcc = recordManager.isMvcc();
+            if (mvcc) storageEngine.shutdown(); // Never wait for a row lock while holding an I/O latch.
             snapshots.forEach(snapshot ->
                     rowLockAcquirer.accept(snapshot.recordId())
             );
+            if (mvcc) {
+                storageEngine.initialize();
+                recordManager = createRecordManager(storageEngine);
+            }
 
             int updatedRowCount = updateExecutor.execute(
                     table,
@@ -308,9 +314,15 @@ final class TableMutationExecutionSupport {
                     )
                             : List.of();
 
+            boolean mvcc = recordManager.isMvcc();
+            if (mvcc) storageEngine.shutdown();
             snapshots.forEach(snapshot ->
                     rowLockAcquirer.accept(snapshot.recordId())
             );
+            if (mvcc) {
+                storageEngine.initialize();
+                recordManager = createRecordManager(storageEngine);
+            }
 
             int deletedRowCount = deleteExecutor.execute(
                     table,
@@ -503,6 +515,8 @@ final class TableMutationExecutionSupport {
             TransactionManager transactionManager
     ) throws IOException {
 
+        if (transactionManager != null && transactionManager.isMvccEnabled()) return;
+
         if (transactionManager == null
                 || !transactionManager.hasActiveTransaction()) {
             return;
@@ -549,6 +563,8 @@ final class TableMutationExecutionSupport {
             TransactionManager transactionManager
     ) {
 
+        if (transactionManager != null && transactionManager.isMvccEnabled()) return;
+
         if (transactionManager == null
                 || !transactionManager.hasActiveTransaction()
                 || snapshots.isEmpty()) {
@@ -577,6 +593,8 @@ final class TableMutationExecutionSupport {
             List<Index<?>> indexes,
             TransactionManager transactionManager
     ) {
+
+        if (transactionManager != null && transactionManager.isMvccEnabled()) return;
 
         if (transactionManager == null
                 || !transactionManager.hasActiveTransaction()

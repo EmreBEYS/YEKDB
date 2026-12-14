@@ -170,9 +170,9 @@ final class ForeignKeyInsertValidator {
                             referencedColumns
                     );
 
-            for (Record record : recordManager.getActiveRecords()) {
+            for (Record record : recordManager.getLatestRecords()) {
                 Row existingRow =
-                        recordManager.getRow(
+                        recordManager.isMvcc() ? com.yekdb.storage.record.RowSerializer.deserialize(record.getData()) : recordManager.getRow(
                                 record.getRecordId()
                         );
 

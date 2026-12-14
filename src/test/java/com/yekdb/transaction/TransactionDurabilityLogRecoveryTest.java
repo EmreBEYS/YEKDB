@@ -121,7 +121,7 @@ class TransactionDurabilityLogRecoveryTest {
         );
 
         assertTrue(
-                lines.get(1).startsWith("txId=1|status=ACTIVE")
+                lines.get(1).startsWith("txId=" + transaction.getTransactionId() + "|status=ACTIVE")
         );
     }
 

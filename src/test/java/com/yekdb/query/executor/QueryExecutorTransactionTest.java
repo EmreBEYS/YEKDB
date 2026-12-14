@@ -30,10 +30,8 @@ class QueryExecutorTransactionTest {
                 beginResult.isSuccess()
         );
 
-        assertEquals(
-                "Transaction started successfully: 1",
-                beginResult.getMessage()
-        );
+        assertTrue(beginResult.getMessage().matches("Transaction started successfully: [1-9][0-9]*"));
+        String id = beginResult.getMessage().substring(beginResult.getMessage().lastIndexOf(' ') + 1);
 
         ExecuteResult commitResult =
                 executor.execute(
@@ -45,7 +43,7 @@ class QueryExecutorTransactionTest {
         );
 
         assertEquals(
-                "Transaction committed successfully: 1",
+                "Transaction committed successfully: " + id,
                 commitResult.getMessage()
         );
     }
@@ -56,9 +54,10 @@ class QueryExecutorTransactionTest {
         QueryExecutor executor =
                 newExecutor();
 
-        executor.execute(
+        ExecuteResult beginResult = executor.execute(
                 "BEGIN;"
         );
+        String id = beginResult.getMessage().substring(beginResult.getMessage().lastIndexOf(' ') + 1);
 
         ExecuteResult rollbackResult =
                 executor.execute(
@@ -70,7 +69,7 @@ class QueryExecutorTransactionTest {
         );
 
         assertEquals(
-                "Transaction rolled back successfully: 1",
+                "Transaction rolled back successfully: " + id,
                 rollbackResult.getMessage()
         );
     }

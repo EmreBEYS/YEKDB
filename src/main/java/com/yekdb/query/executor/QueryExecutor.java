@@ -670,6 +670,23 @@ public final class QueryExecutor implements AutoCloseable {
     public ExecuteResult execute(
             Command command
     ) {
+        try (var scope = transactionManager.bind()) {
+            boolean readTransaction = transactionManager.isMvccEnabled()
+                    && (command instanceof SelectCommand || command instanceof ExplainCommand)
+                    && !transactionManager.hasActiveTransaction();
+            if (readTransaction) transactionManager.begin(com.yekdb.transaction.TransactionAccessMode.READ_ONLY);
+            try {
+                ExecuteResult result = executeCommand(command);
+                if (readTransaction) transactionManager.commit();
+                return result;
+            } catch (RuntimeException failure) {
+                if (readTransaction && transactionManager.hasActiveTransaction()) transactionManager.rollback();
+                throw failure;
+            }
+        }
+    }
+
+    private ExecuteResult executeCommand(Command command) {
 
         if (command == null) {
 
@@ -997,6 +1014,11 @@ public final class QueryExecutor implements AutoCloseable {
     private void enforceTransactionCommandBoundary(
             Command command
     ) {
+        if (transactionManager.isMvccEnabled()
+                && (command instanceof DropTableCommand || command instanceof AlterTableCommand
+                    || command instanceof DropDatabaseCommand)
+                && !transactionManager.getActiveSnapshots().isEmpty())
+            throw new QueryExecutionException("Schema changes require all MVCC snapshots to finish");
 
         if (!transactionManager.hasActiveTransaction()) {
             return;
@@ -1735,6 +1757,8 @@ public final class QueryExecutor implements AutoCloseable {
                 databaseManager.useDatabase(
                         command.getDatabaseName()
                 );
+
+        transactionManager.selectDatabase(database.getDatabasePath(), Boolean.getBoolean("yekdb.mvcc.enabled"));
 
         transactionRecoveryManager.recover(
                 database.getDatabasePath()
@@ -3040,6 +3064,10 @@ public final class QueryExecutor implements AutoCloseable {
     private ExecuteResult executeSelectWithReadLocks(
             SelectCommand command
     ) {
+        if (transactionManager.isMvccEnabled()
+                && activeIsolationLevel() != TransactionIsolationLevel.SERIALIZABLE) {
+            return executeUnlockedSelect(command);
+        }
 
         TransactionIsolationLevel isolationLevel =
                 activeIsolationLevel();
@@ -3126,6 +3154,9 @@ public final class QueryExecutor implements AutoCloseable {
 
         QueryDataSource dataSource =
                 requireQueryDataSource();
+
+        // Current B+ trees contain head pointers only; historical reads require a visibility scan.
+        if (transactionManager.isMvccEnabled()) return selectExecutionSupport.execute(command, dataSource);
 
         if (command.hasJoins()) {
             Map<String, List<Index<?>>> joinIndexes = new LinkedHashMap<>();
@@ -3523,6 +3554,7 @@ public final class QueryExecutor implements AutoCloseable {
     private List<Index<?>> indexesForTable(
             String tableName
     ) {
+        if (transactionManager.isMvccEnabled()) return List.of();
         Database currentDatabase =
                 databaseManager.getCurrentDatabase();
 
@@ -3796,6 +3828,8 @@ public final class QueryExecutor implements AutoCloseable {
             return;
         }
 
+        transactionManager.selectDatabase(currentDatabase.getDatabasePath(), Boolean.getBoolean("yekdb.mvcc.enabled"));
+
         tableManager =
                 new TableManager(
                         currentDatabase
@@ -3840,6 +3874,7 @@ public final class QueryExecutor implements AutoCloseable {
                     );
         }
 
+        if (transactionManager.isMvccEnabled()) tableManager.loadCatalog();
         return tableManager;
     }
 

@@ -26,6 +26,9 @@ import java.util.Objects;
  */
 public final class PageManager {
 
+    public java.nio.file.Path getDataFilePath() { return dataFile.getFilePath(); }
+    public boolean isOpen() { return dataFile.isOpen(); }
+
     private final DataFile dataFile;
 
     private final PageSerializer pageSerializer;
