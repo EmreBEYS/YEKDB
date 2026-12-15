@@ -197,3 +197,10 @@ All notable changes to YEKDB are documented in this file.
 - The complete 2,054-test V1 regression suite passes.
 - The latest existing tag is `v1.0.14`, so the next compatible release target is `v1.0.15` rather
   than `v0.1.0.15`.
+
+## Unreleased — Sprint 01-12
+
+- Abort the complete MVCC transaction after a stale-row write conflict, restoring earlier writes and releasing locks.
+- Add snapshot diagnostic identity and creation timestamp.
+- Add phantom, write skew and four-way UPDATE/DELETE conflict verification.
+- Document snapshot visibility and current Stage 3 release gates.

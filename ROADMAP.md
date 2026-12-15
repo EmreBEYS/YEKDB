@@ -18,3 +18,7 @@ physical I/O remain follow-up work; they are not marked complete by this sprint.
 No new release version is assigned. The feature branch is not merged by this task.
 
 See [the Turkish technical document](docs/Design/YEKDB_01-11_MVCC_Row_Versions.md).
+
+### Sprint 01-12 release gates
+
+Stage 3 remains pending final benchmark, packaging and CI gates. Current evidence and remaining work: [STAGE_03_REPORT.md](docs/STAGE_03_REPORT.md).
