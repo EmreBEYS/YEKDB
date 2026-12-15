@@ -2992,13 +2992,12 @@ public final class QueryExecutor implements AutoCloseable {
 
         try {
 
-            if (implicitTransaction) {
-                TransactionContext transaction =
-                        transactionManager.rollback();
+            if (implicitTransaction || originalException instanceof com.yekdb.transaction.MvccWriteConflictException) {
+                TransactionContext transaction = transactionManager.rollback();
                 appendTransactionCompletionLog(
                         transaction
                 );
-                releaseAllTransactionLocks();
+
             } else {
                 transactionManager.rollbackToSavepoint(
                         savepoint
@@ -3009,6 +3008,10 @@ public final class QueryExecutor implements AutoCloseable {
             originalException.addSuppressed(
                     rollbackException
             );
+        } finally {
+            if (implicitTransaction || originalException instanceof com.yekdb.transaction.MvccWriteConflictException) {
+                releaseAllTransactionLocks();
+            }
         }
     }
 

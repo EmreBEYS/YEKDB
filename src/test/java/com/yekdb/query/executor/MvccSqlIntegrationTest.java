@@ -102,8 +102,7 @@ class MvccSqlIntegrationTest {
             first.execute("COMMIT;");
             assertThrows(QueryExecutionException.class,
                     () -> second.execute("UPDATE users SET name = 'lost' WHERE id = 1;"));
-            second.execute("ROLLBACK;");
-            assertEquals("winner", value(first));
+            assertThrows(QueryExecutionException.class, () -> second.execute("COMMIT;")); assertEquals("winner", value(first));
         }
     }
 
@@ -303,4 +302,91 @@ class MvccSqlIntegrationTest {
             assertFalse(readerThread.isAlive()); assertNull(failure.get(), () -> String.valueOf(failure.get()));
         }
     }
-}
+    @Test void snapshotPreventsInsertAndDeletePhantoms() {
+        try (var reader = session(); var writer = session()) {
+            fixture(reader); use(writer); repeatable(reader);
+            writer.execute("DELETE FROM users WHERE id = 1;");
+            writer.execute("INSERT INTO users (id, name) VALUES (2, 'phantom');");
+            assertEquals(1, reader.execute("SELECT * FROM users;").getRows().size());
+            assertEquals("old", value(reader));
+            writer.execute("VACUUM users;"); assertEquals("old", value(reader));
+            reader.execute("COMMIT;");
+            assertEquals(2, reader.execute("SELECT id FROM users;").getRows().getFirst().getValue(0));
+        }
+    }
+
+    @Test void differentRowWritesCanProduceWriteSkew() {
+        try (var a = session(); var b = session()) {
+            fixture(a); use(b);
+            a.execute("INSERT INTO users (id, name) VALUES (2, 'old');");
+            repeatable(a); repeatable(b);
+            assertEquals(2, a.execute("SELECT * FROM users WHERE name = 'old';").getRows().size());
+            assertEquals(2, b.execute("SELECT * FROM users WHERE name = 'old';").getRows().size());
+            a.execute("UPDATE users SET name = 'off' WHERE id = 1;"); a.execute("COMMIT;");
+            b.execute("UPDATE users SET name = 'off' WHERE id = 2;"); b.execute("COMMIT;");
+            assertTrue(a.execute("SELECT * FROM users WHERE name = 'old';").getRows().isEmpty());
+        }
+    }
+
+    @Test void conflictRollsBackEarlierWritesAndReleasesLocks() {
+        try (var a = session(); var b = session()) {
+            fixture(a); use(b);
+            a.execute("INSERT INTO users (id, name) VALUES (2, 'old');");
+            repeatable(a); repeatable(b);
+            b.execute("UPDATE users SET name = 'undo-me' WHERE id = 2;");
+            a.execute("UPDATE users SET name = 'winner' WHERE id = 1;"); a.execute("COMMIT;");
+            assertThrows(QueryExecutionException.class, () -> b.execute("DELETE FROM users WHERE id = 1;"));
+            assertThrows(QueryExecutionException.class, () -> b.execute("COMMIT;"));
+            assertEquals("old", a.execute("SELECT name FROM users WHERE id = 2;").getRows().getFirst().getValue(0));
+            a.execute("UPDATE users SET name = 'unlocked' WHERE id = 2;");
+            assertEquals("winner", value(a));
+        }
+    }    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"UPDATE,UPDATE", "UPDATE,DELETE", "DELETE,UPDATE", "DELETE,DELETE"})
+    void committedRowChangeAbortsStaleWriter(String first, String second) {
+        try (var a = session(); var b = session()) {
+            fixture(a); use(b); repeatable(a); repeatable(b);
+            a.execute(first.equals("DELETE") ? "DELETE FROM users WHERE id = 1;" : "UPDATE users SET name = 'winner' WHERE id = 1;");
+            a.execute("COMMIT;");
+            assertThrows(QueryExecutionException.class, () -> b.execute(second.equals("DELETE") ? "DELETE FROM users WHERE id = 1;" : "UPDATE users SET name = 'lost' WHERE id = 1;"));
+            assertThrows(QueryExecutionException.class, () -> b.execute("COMMIT;"));
+            assertEquals(first.equals("DELETE") ? 0 : 1, a.execute("SELECT * FROM users;").getRows().size());
+        }
+    }    @Test void historicalJoinUsesTheSameSnapshotOnBothInputs() {
+        try (var reader = session(); var writer = session()) {
+            fixture(reader); use(writer);
+            reader.execute("CREATE TABLE labels (id INT, label STRING);");
+            reader.execute("INSERT INTO labels (id, label) VALUES (1, 'before');");
+            repeatable(reader);
+            writer.execute("UPDATE users SET name = 'after' WHERE id = 1;");
+            writer.execute("UPDATE labels SET label = 'after' WHERE id = 1;");
+            var rows = reader.execute("SELECT users.name, labels.label FROM users INNER JOIN labels ON users.id = labels.id;").getRows();
+            assertEquals(1, rows.size());
+            assertEquals("old", rows.getFirst().getValue(0));
+            assertEquals("before", rows.getFirst().getValue(1));
+            reader.execute("COMMIT;");
+        }
+    }
+
+    @Test void concurrentVacuumCannotInvalidatePinnedHistory() throws Exception {
+        try (var reader = session(); var writer = session()) {
+            fixture(reader); use(writer); repeatable(reader);
+            var ready = new CountDownLatch(1); var done = new CountDownLatch(1);
+            try (var pool = Executors.newSingleThreadExecutor()) {
+                var work = pool.submit(() -> {
+                    ready.countDown();
+                    try {
+                        for (int i = 0; i < 10; i++) {
+                            writer.execute("UPDATE users SET name = 'new-" + i + "' WHERE id = 1;");
+                            writer.execute("VACUUM users;");
+                        }
+                    } finally { done.countDown(); }
+                });
+                assertTrue(ready.await(5, TimeUnit.SECONDS));
+                for (int i = 0; i < 10; i++) assertEquals("old", value(reader));
+                assertTrue(done.await(10, TimeUnit.SECONDS)); work.get(5, TimeUnit.SECONDS);
+            }
+            assertEquals("old", value(reader)); reader.execute("COMMIT;");
+            writer.execute("VACUUM users;"); assertEquals("new-9", value(reader));
+        }
+    }}

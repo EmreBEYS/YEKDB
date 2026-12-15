@@ -218,13 +218,13 @@ public final class RecordManager {
             var status = manager.getTransactionStatus(head.record().getXmin());
             if (!head.record().isDeleted() && status != com.yekdb.transaction.TransactionStatus.ROLLED_BACK
                     && !head.getRecordId().equals(visible.getRecordId()))
-                throw new IllegalStateException("MVCC write conflict: retry transaction");
+                throw new com.yekdb.transaction.MvccWriteConflictException("MVCC write conflict: retry transaction");
         }
         Record old = visible.record();
         long xid = manager.getActiveTransaction().orElseThrow().getTransactionId();
         if (old.getXmax() != 0 && old.getXmax() != xid
                 && manager.getTransactionStatus(old.getXmax()) != com.yekdb.transaction.TransactionStatus.ROLLED_BACK)
-            throw new IllegalStateException("MVCC write conflict: row already changed");
+            throw new com.yekdb.transaction.MvccWriteConflictException("MVCC write conflict: row already changed");
         // Migrate a legacy row by copying it, so a full legacy page never grows in place.
         if (!old.isVersioned()) {
             Record frozen = new Record(id, old.getData()); frozen.setVersion(0, 0, null);

@@ -2712,3 +2712,7 @@ This project is licensed under the MIT License.
 Computer Engineering
 
 Developing YEKDB from scratch as a long-term database systems engineering project.
+
+### Sprint 01-12 validation branch
+
+Snapshot conflict handling and isolation evidence are being validated. Stage 3 release remains pending; see [Stage 3 status](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md) and [isolation matrix](docs/ISOLATION_MATRIX.md).
