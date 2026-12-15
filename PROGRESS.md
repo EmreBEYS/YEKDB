@@ -1,5 +1,9 @@
 # YEKDB Progress
 
+## Stage 3 — completed and released (2026-12-15)
+
+Sprint 01-12 and Stage 3 are complete. [PR #16](https://github.com/EmreBEYS/YEKDB/pull/16) merged as 9b917cccc18e1434cb7fcbec5f55e25557f85c21. [v1.0.23](https://github.com/EmreBEYS/YEKDB/releases/tag/v1.0.23) includes JAR, Windows EXE, macOS arm64 DMG and checksums. Core: 2,163 passed, zero failures/errors/skips. Launcher: 14 passed, four platform-dependent skips. All four CI gates and release checksum verification passed. See [closure report](docs/STAGE_03_REPORT.md). Next stage not started.
+
 ## Sprint 01-11 — MVCC Row Versions
 
 - Base: `e7ac3c1`, merged Sprint 01-10; Java 21, Maven, JUnit 5.
@@ -22,4 +26,4 @@ Known limits: visibility scans instead of historical B+ tree access; no cleanup 
 snapshot is active; serial physical I/O within a database; no concurrent multi-process access;
 no transaction-journal compaction or oversized-row support.
 
-No merge or release performed. Application version remains 1.0.22.
+Historical Sprint 01-11 validation ended before merge/release; it is now included in v1.0.23.

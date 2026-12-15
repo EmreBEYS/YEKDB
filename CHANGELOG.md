@@ -2,6 +2,20 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.23] - 2026-12-15
+
+### Stage 3 — Transaction & Concurrency Control
+
+- Integrate row locking, shared/exclusive locks, escalation, deadlock detection and durable MVCC row versions.
+- Provide transaction snapshots, identity/timestamps, visibility rules, read-your-writes and phantom protection.
+- Abort the complete transaction after stale-row write conflicts, restoring earlier writes and releasing snapshots and locks.
+- Verify four UPDATE/DELETE conflict combinations, historical JOINs, concurrent vacuum and write skew.
+- Record isolation matrices and measured concurrent, snapshot and vacuum benchmarks.
+- Pass 2,163 core tests; launcher passes 14 with four platform-dependent skips.
+- Publish verified JAR, Windows EXE, macOS arm64 DMG and SHA256 checksums through gated CI.
+
+Snapshot Isolation permits write skew. Historical visibility scans and conservative vacuum retention remain documented limitations. V2 final is not released.
+
 ## [1.0.22] — 2026-12-09
 
 ### Added
@@ -197,10 +211,3 @@ All notable changes to YEKDB are documented in this file.
 - The complete 2,054-test V1 regression suite passes.
 - The latest existing tag is `v1.0.14`, so the next compatible release target is `v1.0.15` rather
   than `v0.1.0.15`.
-
-## Unreleased — Sprint 01-12
-
-- Abort the complete MVCC transaction after a stale-row write conflict, restoring earlier writes and releasing locks.
-- Add snapshot diagnostic identity and creation timestamp.
-- Add phantom, write skew and four-way UPDATE/DELETE conflict verification.
-- Document snapshot visibility and current Stage 3 release gates.
