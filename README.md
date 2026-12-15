@@ -7,8 +7,16 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2154%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--11-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2163%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--12-blueviolet)
+
+## Stage 3 complete — v1.0.23
+
+Sprint 01-10 row locking, Sprint 01-11 MVCC and Sprint 01-12 Snapshot Isolation are integrated and released as [v1.0.23](https://github.com/EmreBEYS/YEKDB/releases/tag/v1.0.23). Core regression: **2,163 passed**, zero failures/errors/skips. Launcher: 14 passed, four platform-dependent skips. GitHub CI verified Windows x64 EXE, macOS arm64 DMG and JAR assets with checksums.
+
+Use BEGIN ISOLATION LEVEL REPEATABLE READ on an MVCC-enabled database for a transaction-wide snapshot. Stale writers abort their complete transaction and must retry with a new BEGIN. Snapshot Isolation permits write skew; historical reads use visibility scans and active snapshots conservatively pin vacuum history.
+
+See [Stage 3 report](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md), [isolation matrix](docs/ISOLATION_MATRIX.md) and [measured benchmark](docs/CONCURRENCY_BENCHMARK.md). The next stage has not been started.
 
 ## Sprint 01-11: MVCC row versions
 
@@ -31,7 +39,7 @@ multi-process access and finer VACUUM horizons remain outside this sprint.
 
 See [progress](PROGRESS.md), [roadmap](ROADMAP.md),
 [technical design in Turkish](docs/Design/YEKDB_01-11_MVCC_Row_Versions.md), and
-[validation](docs/Benchmarks/Sprint_01-11_Validation.md). No merge or release is included.
+[validation](docs/Benchmarks/Sprint_01-11_Validation.md). Sprint 01-11 was subsequently merged and included in the Stage 3 release.
 
 ---
 
@@ -2713,6 +2721,6 @@ Computer Engineering
 
 Developing YEKDB from scratch as a long-term database systems engineering project.
 
-### Sprint 01-12 validation branch
+### Sprint 01-12 delivery
 
-Snapshot conflict handling and isolation evidence are being validated. Stage 3 release remains pending; see [Stage 3 status](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md) and [isolation matrix](docs/ISOLATION_MATRIX.md).
+Stage 3 is released as v1.0.23; see [Stage 3 status](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md) and [isolation matrix](docs/ISOLATION_MATRIX.md).
