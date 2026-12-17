@@ -913,4 +913,1262 @@ final class ManagementCommandParser {
             String remaining
     ) {
         int beginIndex =
-                findKe×NøÚÚ$z{-®éÜj×…µ”°(€€€€€€€€€€€€€€€€€€€±½…±½±Õµ¹Ì°(€€€€€€€€€€€€€€€€€€€É•™•É•¹•‘Q…‰±•9…µ”°(€€€€€€€€€€€€€€€€€€€É•™•É•¹•‘½±Õµ¹Ì°(€€€€€€€€€€€€€€€€€€€É•™•É•¹Ñ¥…±Ñ¥½¹Ì¹½¹•±•Ñ” ¤°(€€€€€€€€€€€€€€€€€€€É•™•É•¹Ñ¥…±Ñ¥½¹Ì¹½¹UÁ‘…Ñ” ¤(€€€€€€€€€€€€¤ì(€€€€€€€ô…Ñ €¡%±±•…±ÉÕµ•¹Ñá•ÁÑ¥½¸•á•ÁÑ¥½¸¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€‰%¹Ù…±¥=I%8-d½¹ÍÑÉ…¥¹Ğè€ˆ€¬‘•™¥¹¥Ñ¥½¸°(€€€€€€€€€€€€€€€€€€€•á•ÁÑ¥½¸(€€€€€€€€€€€€¤ì(€€€€€€€ô(€€€ô((€€€ÁÉ¥Ù…Ñ”I•™•É•¹Ñ¥…±Ñ¥½¹ÌÁ…ÉÍ•I•™•É•¹Ñ¥…±Ñ¥½¹Ì (€€€€€€€€€€€MÑÉ¥¹œ…Ñ¥½¹M•Ñ¥½¸°(€€€€€€€€€€€MÑÉ¥¹œ‘•™¥¹¥Ñ¥½¸(€€€€¤ì(€€€€€€€I•™•É•¹Ñ¥…±Ñ¥½¸½¹•±•Ñ”€ôI•™•É•¹Ñ¥…±Ñ¥½¸¹IMQI%Pì(€€€€€€€I•™•É•¹Ñ¥…±Ñ¥½¸½¹UÁ‘…Ñ”€ôI•™•É•¹Ñ¥…±Ñ¥½¸¹IMQI%Pì((€€€€€€€¥˜€¡…Ñ¥½¹M•Ñ¥½¸€ôô¹Õ±°ñğ…Ñ¥½¹M•Ñ¥½¸¹¥Í	±…¹¬ ¤¤ì(€€€€€€€€€€€É•ÑÕÉ¸¹•ÜI•™•É•¹Ñ¥…±Ñ¥½¹Ì¡½¹•±•Ñ”°½¹UÁ‘…Ñ”¤ì(€€€€€€€ô((€€€€€€€MÑÉ¥¹mtÑ½­•¹Ì€ô…Ñ¥½¹M•Ñ¥½¸¹ÑÉ¥´ ¤¹ÍÁ±¥Ğ ‰qqÌ¬ˆ¤ì(€€€€€€€‰½½±•…¸‘•±•Ñ••™¥¹•€ô™…±Í”ì(€€€€€€€‰½½±•…¸ÕÁ‘…Ñ••™¥¹•€ô™…±Í”ì(€€€€€€€¥¹Ğ¥¹‘•à€ô€Àì((€€€€€€€İ¡¥±”€¡¥¹‘•à€ğÑ½­•¹Ì¹±•¹Ñ ¤ì(€€€€€€€€€€€¥˜€ …Ñ½­•¹Ím¥¹‘•át¹•ÅÕ…±Í%¹½É•…Í” ‰=8ˆ¤ñğ¥¹‘•à€¬€È€øôÑ½­•¹Ì¹±•¹Ñ ¤ì(€€€€€€€€€€€€€€€Ñ¡É½Ü¥¹Ù…±¥‘I•™•É•¹Ñ¥…±Ñ¥½¹Må¹Ñ…à¡‘•™¥¹¥Ñ¥½¸¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€MÑÉ¥¹œ•Ù•¹Ğ€ôÑ½­•¹Ím¥¹‘•à€¬€Åt¹Ñ½UÁÁ•É…Í”¡1½…±”¹I==P¤ì(€€€€€€€€€€€‰½½±•…¸¥Í•±•Ñ”€ô•Ù•¹Ğ¹•ÅÕ…±Ì ‰1Qˆ¤ì(€€€€€€€€€€€‰½½±•…¸¥ÍUÁ‘…Ñ”€ô•Ù•¹Ğ¹•ÅÕ…±Ì ‰UAQˆ¤ì((€€€€€€€€€€€¥˜€ …¥Í•±•Ñ”€˜˜€…¥ÍUÁ‘…Ñ”¤ì(€€€€€€€€€€€€€€€Ñ¡É½Ü¥¹Ù…±¥‘I•™•É•¹Ñ¥…±Ñ¥½¹Må¹Ñ…à¡‘•™¥¹¥Ñ¥½¸¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€¥˜€¡¥Í•±•Ñ”€˜˜‘•±•Ñ••™¥¹•¤ì(€€€€€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€€€€€‰=I%8-d…¹¹½Ğ‘•™¥¹”=81Qµ½É”Ñ¡…¸½¹”è€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬‘•™¥¹¥Ñ¥½¸(€€€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€¥˜€¡¥ÍUÁ‘…Ñ”€˜˜ÕÁ‘…Ñ••™¥¹•¤ì(€€€€€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€€€€€‰=I%8-d…¹¹½Ğ‘•™¥¹”=8UAQµ½É”Ñ¡…¸½¹”è€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬‘•™¥¹¥Ñ¥½¸(€€€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€MÑÉ¥¹œ…Ñ¥½¹Q½­•¸€ôÑ½­•¹Ím¥¹‘•à€¬€Ét¹Ñ½UÁÁ•É…Í”¡1½…±”¹I==P¤ì(€€€€€€€€€€€I•™•É•¹Ñ¥…±Ñ¥½¸…Ñ¥½¸ì(€€€€€€€€€€€¥¹Ğ½¹ÍÕµ•ì((€€€€€€€€€€€Íİ¥Ñ €¡…Ñ¥½¹Q½­•¸¤ì(€€€€€€€€€€€€€€€…Í”€‰Mˆ€´øì(€€€€€€€€€€€€€€€€€€€…Ñ¥½¸€ôI•™•É•¹Ñ¥…±Ñ¥½¸¹Mì(€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•€ô€Ìì(€€€€€€€€€€€€€€€ô(€€€€€€€€€€€€€€€…Í”€‰IMQI%Pˆ€´øì(€€€€€€€€€€€€€€€€€€€…Ñ¥½¸€ôI•™•É•¹Ñ¥…±Ñ¥½¸¹IMQI%Pì(€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•€ô€Ìì(€€€€€€€€€€€€€€€ô(€€€€€€€€€€€€€€€…Í”€‰MPˆ€´øì(€€€€€€€€€€€€€€€€€€€¥˜€¡¥¹‘•à€¬€Ì€øôÑ½­•¹Ì¹±•¹Ñ (€€€€€€€€€€€€€€€€€€€€€€€€€€€ñğ€…Ñ½­•¹Ím¥¹‘•à€¬€Ít¹•ÅÕ…±Í%¹½É•…Í” ‰9U10ˆ¤¤ì(€€€€€€€€€€€€€€€€€€€€€€€Ñ¡É½Ü¥¹Ù…±¥‘I•™•É•¹Ñ¥…±Ñ¥½¹Må¹Ñ…à¡‘•™¥¹¥Ñ¥½¸¤ì(€€€€€€€€€€€€€€€€€€€ô(€€€€€€€€€€€€€€€€€€€…Ñ¥½¸€ôI•™•É•¹Ñ¥…±Ñ¥½¸¹MQ}9U10ì(€€€€€€€€€€€€€€€€€€€½¹ÍÕµ•€ô€Ğì(€€€€€€€€€€€€€€€ô(€€€€€€€€€€€€€€€‘•™…Õ±Ğ€´øÑ¡É½Ü¥¹Ù…±¥‘I•™•É•¹Ñ¥…±Ñ¥½¹Må¹Ñ…à¡‘•™¥¹¥Ñ¥½¸¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€¥˜€¡¥Í•±•Ñ”¤ì(€€€€€€€€€€€€€€€½¹•±•Ñ”€ô…Ñ¥½¸ì(€€€€€€€€€€€€€€€‘•±•Ñ••™¥¹•€ôÑÉÕ”ì(€€€€€€€€€€€ô•±Í”ì(€€€€€€€€€€€€€€€½¹UÁ‘…Ñ”€ô…Ñ¥½¸ì(€€€€€€€€€€€€€€€ÕÁ‘…Ñ••™¥¹•€ôÑÉÕ”ì(€€€€€€€€€€€ô((€€€€€€€€€€€¥¹‘•à€¬ô½¹ÍÕµ•ì(€€€€€€€ô((€€€€€€€É•ÑÕÉ¸¹•ÜI•™•É•¹Ñ¥…±Ñ¥½¹Ì¡½¹•±•Ñ”°½¹UÁ‘…Ñ”¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”EÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸¥¹Ù…±¥‘I•™•É•¹Ñ¥…±Ñ¥½¹Må¹Ñ…à (€€€€€€€€€€€MÑÉ¥¹œ‘•™¥¹¥Ñ¥½¸(€€€€¤ì(€€€€€€€É•ÑÕÉ¸¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€‰=I%8-dÉ•™•É•¹Ñ¥…°…Ñ¥½¸µÕÍĞÕÍ”€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€¬€ˆ=81QñUAQMñIMQI%QñMP9U10œÍå¹Ñ…àè€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€¬‘•™¥¹¥Ñ¥½¸(€€€€€€€€¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”É•½ÉI•™•É•¹Ñ¥…±Ñ¥½¹Ì (€€€€€€€€€€€I•™•É•¹Ñ¥…±Ñ¥½¸½¹•±•Ñ”°(€€€€€€€€€€€I•™•É•¹Ñ¥…±Ñ¥½¸½¹UÁ‘…Ñ”(€€€€¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”1¥ÍĞñMÑÉ¥¹œøÁ…ÉÍ•½±Õµ¹9…µ•Ì (€€€€€€€€€€€MÑÉ¥¹œ½¹Ñ•¹Ğ°(€€€€€€€€€€€MÑÉ¥¹œ½¹ÍÑÉ…¥¹Ñ9…µ”(€€€€¤ì(€€€€€€€¥˜€¡½¹Ñ•¹Ğ¹¥Í	±…¹¬ ¤¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€½¹ÍÑÉ…¥¹Ñ9…µ”€¬€ˆ½¹ÍÑÉ…¥¹ĞµÕÍĞ½¹Ñ…¥¸…Ğ±•…ÍĞ½¹”½±Õµ¸¸ˆ(€€€€€€€€€€€€¤ì(€€€€€€€ô((€€€€€€€1¥ÍĞñMÑÉ¥¹œø½±Õµ¹Ì€ô¹•ÜÉÉ…å1¥ÍĞğø ¤ì((€€€€€€€™½È€¡MÑÉ¥¹œÁ…ÉĞ€è½¹Ñ•¹Ğ¹ÍÁ±¥Ğ ˆ°ˆ°€´Ä¤¤ì(€€€€€€€€€€€MÑÉ¥¹œ½±Õµ¹9…µ”€ôÁ…ÉĞ¹ÑÉ¥´ ¤ì((€€€€€€€€€€€¥˜€¡½±Õµ¹9…µ”¹¥Í	±…¹¬ ¤¤ì(€€€€€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€€€€€‰%¹Ù…±¥•µÁÑä½±Õµ¸¥¸€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬½¹ÍÑÉ…¥¹Ñ9…µ”(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬€ˆ½¹ÍÑÉ…¥¹Ğ¸ˆ(€€€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€ô((€€€€€€€€€€€½±Õµ¹Ì¹…‘¡½±Õµ¹9…µ”¤ì(€€€€€€€ô((€€€€€€€É•ÑÕÉ¸1¥ÍĞ¹½Áå=˜¡½±Õµ¹Ì¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”1¥ÍĞñMÑÉ¥¹œøÁ…ÉÍ•½¹ÍÑÉ…¥¹Ñ½±Õµ¹1¥ÍĞ (€€€€€€€€€€€MÑÉ¥¹œ‘•™¥¹¥Ñ¥½¸°(€€€€€€€€€€€MÑÉ¥¹œ­•åİ½É(€€€€¤ì(€€€€€€€MÑÉ¥¹œÉ•µ…¥¹¥¹œ€ô‘•™¥¹¥Ñ¥½¸¹ÍÕ‰ÍÑÉ¥¹œ (€€€€€€€€€€€€€€€­•åİ½É¹±•¹Ñ  ¤(€€€€€€€€¤¹ÑÉ¥´ ¤ì((€€€€€€€¥˜€ …É•µ…¥¹¥¹œ¹ÍÑ…ÉÑÍ]¥Ñ  ˆ ˆ¤ñğ€…É•µ…¥¹¥¹œ¹•¹‘Í]¥Ñ  ˆ¤ˆ¤¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€­•åİ½É€¬€ˆ½¹ÍÑÉ…¥¹ĞµÕÍĞÕÍ”€œ¡½±Õµ¸°€¸¸¸¤œÍå¹Ñ…àè€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬‘•™¥¹¥Ñ¥½¸(€€€€€€€€€€€€¤ì(€€€€€€€ô((€€€€€€€MÑÉ¥¹œ½¹Ñ•¹Ğ€ôÉ•µ…¥¹¥¹œ¹ÍÕ‰ÍÑÉ¥¹œ (€€€€€€€€€€€€€€€€Ä°(€€€€€€€€€€€€€€€É•µ…¥¹¥¹œ¹±•¹Ñ  ¤€´€Ä(€€€€€€€€¤¹ÑÉ¥´ ¤ì((€€€€€€€¥˜€¡½¹Ñ•¹Ğ¹¥Í	±…¹¬ ¤¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€­•åİ½É€¬€ˆ½¹ÍÑÉ…¥¹ĞµÕÍĞ½¹Ñ…¥¸…Ğ±•…ÍĞ½¹”½±Õµ¸¸ˆ(€€€€€€€€€€€€¤ì(€€€€€€€ô((€€€€€€€É•ÑÕÉ¸Á…ÉÍ•½±Õµ¹9…µ•Ì (€€€€€€€€€€€€€€€½¹Ñ•¹Ğ°(€€€€€€€€€€€€€€€­•åİ½É(€€€€€€€€¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”…Ñ…QåÁ”Á…ÉÍ•…Ñ…QåÁ”¡MÑÉ¥¹œÙ…±Õ”¤ì(€€€€€€€É•ÑÕÉ¸Á…ÉÍ•½±Õµ¹QåÁ”¡Ù…±Õ”¤¹‘…Ñ…QåÁ” ¤ì(€€€ô((€€€ÁÉ¥Ù…Ñ”½±Õµ¹QåÁ••™¥¹¥Ñ¥½¸Á…ÉÍ•½±Õµ¹QåÁ”¡MÑÉ¥¹œÙ…±Õ”¤ì(€€€€€€€ÑÉäì(€€€€€€€€€€€É•ÑÕÉ¸½±Õµ¹QåÁ••™¥¹¥Ñ¥½¸¹Á…ÉÍ”¡Ù…±Õ”¤ì(€€€€€€€ô…Ñ €¡IÕ¹Ñ¥µ•á•ÁÑ¥½¸•á•ÁÑ¥½¸¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€‰U¹ÍÕÁÁ½ÉÑ•‘…Ñ„ÑåÁ”è€ˆ€¬Ù…±Õ”°(€€€€€€€€€€€€€€€€€€€•á•ÁÑ¥½¸(€€€€€€€€€€€€¤ì(€€€€€€€ô(€€€ô((€€€ÁÉ¥Ù…Ñ”MÑÉ¥¹œ•áÑÉ…ÑY…±Õ•™Ñ•É-•åİ½É (€€€€€€€€€€€MÑÉ¥¹œÍÅ°°(€€€€€€€€€€€MÑÉ¥¹œ­•åİ½É(€€€€¤ì(€€€€€€€MÑÉ¥¹œÙ…±Õ”€ôÍÅ°¹ÍÕ‰ÍÑÉ¥¹œ¡­•åİ½É¹±•¹Ñ  ¤¤¹ÑÉ¥´ ¤ì((€€€€€€€¥˜€¡Ù…±Õ”¹¥Í	±…¹¬ ¤¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€­•åİ½É€¬€ˆÍÑ…Ñ•µ•¹ĞÉ•ÅÕ¥É•Ì„¹…µ”¸ˆ(€€€€€€€€€€€€¤ì(€€€€€€€ô((€€€€€€€¥˜€¡Ù…±Õ”¹½¹Ñ…¥¹Ì ˆ€ˆ¤¤ì(€€€€€€€€€€€Ñ¡É½Ü¹•ÜEÕ•Éåá•ÕÑ¥½¹á•ÁÑ¥½¸ (€€€€€€€€€€€€€€€€€€€€‰%¹Ù…±¥Ù…±Õ”…™Ñ•È€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬­•åİ½É(€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬€ˆè€ˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€¬Ù…±Õ”(€€€€€€€€€€€€¤ì(€€€€€€€ô((€€€€€€€É•ÑÕÉ¸Ù…±Õ”ì(€€€ô((€€€ÁÉ¥Ù…Ñ”É•½ÉA…ÉÍ•‘Q…‰±••™¥¹¥Ñ¥½¸ (€€€€€€€€€€€1¥ÍĞñ½±Õµ¸ø½±Õµ¹Ì°(€€€€€€€€€€€1¥ÍĞñ½¹ÍÑÉ…¥¹Ğø½¹ÍÑÉ…¥¹ÑÌ(€€€€¤ì(€€€ô)ô(
+                findKeywordOutsideQuotes(
+                        remaining,
+                        "BEGIN"
+                );
+
+        if (beginIndex < 0) {
+            throw new QueryExecutionException(
+                    "CREATE TRIGGER must contain BEGIN."
+            );
+        }
+
+        String header =
+                remaining.substring(
+                        0,
+                        beginIndex
+                ).trim();
+
+        String bodyWithEnd =
+                remaining.substring(
+                        beginIndex + "BEGIN".length()
+                ).trim();
+
+        int endIndex =
+                findLastKeywordOutsideQuotes(
+                        bodyWithEnd,
+                        "END"
+                );
+
+        if (endIndex < 0) {
+            throw new QueryExecutionException(
+                    "CREATE TRIGGER must end with END."
+            );
+        }
+
+        String body =
+                bodyWithEnd.substring(
+                        0,
+                        endIndex
+                ).trim();
+
+        String trailing =
+                bodyWithEnd.substring(
+                        endIndex + "END".length()
+                ).trim();
+
+        if (!trailing.isBlank()) {
+            throw new QueryExecutionException(
+                    "Unexpected text after CREATE TRIGGER END: "
+                            + trailing
+            );
+        }
+
+        if (header.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE TRIGGER header cannot be empty."
+            );
+        }
+
+        if (body.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE TRIGGER body cannot be empty."
+            );
+        }
+
+        return List.of(
+                header,
+                body
+        );
+    }
+
+    private TriggerTiming parseTriggerTiming(String value) {
+        try {
+            return TriggerTiming.valueOf(
+                    value.toUpperCase(Locale.ROOT)
+            );
+
+        } catch (IllegalArgumentException exception) {
+            throw new QueryExecutionException(
+                    "Trigger timing must be BEFORE or AFTER: "
+                            + value,
+                    exception
+            );
+        }
+    }
+
+    private TriggerEvent parseTriggerEvent(String value) {
+        try {
+            return TriggerEvent.valueOf(
+                    value.toUpperCase(Locale.ROOT)
+            );
+
+        } catch (IllegalArgumentException exception) {
+            throw new QueryExecutionException(
+                    "Trigger event must be INSERT, UPDATE, or DELETE: "
+                            + value,
+                    exception
+            );
+        }
+    }
+
+    private int findKeywordOutsideQuotes(
+            String value,
+            String keyword
+    ) {
+        boolean insideSingleQuote = false;
+        boolean insideDoubleQuote = false;
+
+        for (int index = 0;
+             index <= value.length() - keyword.length();
+             index++) {
+
+            char current = value.charAt(index);
+
+            if (current == '\''
+                    && !insideDoubleQuote) {
+                insideSingleQuote = !insideSingleQuote;
+                continue;
+            }
+
+            if (current == '"'
+                    && !insideSingleQuote) {
+                insideDoubleQuote = !insideDoubleQuote;
+                continue;
+            }
+
+            if (insideSingleQuote || insideDoubleQuote) {
+                continue;
+            }
+
+            if (matchesKeywordAt(value, index, keyword)) {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private int findLastKeywordOutsideQuotes(
+            String value,
+            String keyword
+    ) {
+        int foundIndex = -1;
+        int searchIndex = 0;
+
+        while (searchIndex <= value.length() - keyword.length()) {
+            int currentIndex =
+                    findKeywordOutsideQuotes(
+                            value.substring(searchIndex),
+                            keyword
+                    );
+
+            if (currentIndex < 0) {
+                return foundIndex;
+            }
+
+            foundIndex = searchIndex + currentIndex;
+            searchIndex = foundIndex + keyword.length();
+        }
+
+        return foundIndex;
+    }
+
+    private boolean matchesKeywordAt(
+            String value,
+            int index,
+            String keyword
+    ) {
+        if (!value.regionMatches(
+                true,
+                index,
+                keyword,
+                0,
+                keyword.length()
+        )) {
+            return false;
+        }
+
+        boolean validLeftBoundary =
+                index == 0
+                        || !isIdentifierCharacter(
+                        value.charAt(index - 1)
+                );
+
+        int endIndex =
+                index + keyword.length();
+
+        boolean validRightBoundary =
+                endIndex == value.length()
+                        || !isIdentifierCharacter(
+                        value.charAt(endIndex)
+                );
+
+        return validLeftBoundary
+                && validRightBoundary;
+    }
+
+    private boolean isIdentifierCharacter(char character) {
+        return Character.isLetterOrDigit(character)
+                || character == '_';
+    }
+
+
+    /**
+     * CREATE INDEX / CREATE UNIQUE INDEX syntax'ini ayrÄ±ÅŸtÄ±rÄ±r.
+     *
+     * Desteklenen biÃ§im:
+     * CREATE [UNIQUE] INDEX index_name ON table_name (column_name)
+     */
+    private CreateIndexCommand parseCreateIndexCommand(
+            String sql,
+            boolean unique
+    ) {
+        String keyword = unique
+                ? "CREATE UNIQUE INDEX"
+                : "CREATE INDEX";
+
+        String remaining = sql.substring(keyword.length()).trim();
+        String[] onParts = remaining.split("(?i)\\s+ON\\s+", -1);
+
+        if (onParts.length != 2) {
+            throw new QueryExecutionException(
+                    keyword + " must use '" + keyword
+                            + " index_name ON table_name (column_name)' syntax."
+            );
+        }
+
+        String indexName = onParts[0].trim();
+        String target = onParts[1].trim();
+
+        int open = target.indexOf('(');
+        int close = target.lastIndexOf(')');
+
+        if (indexName.isBlank()
+                || indexName.chars().anyMatch(Character::isWhitespace)
+                || open <= 0
+                || close <= open
+                || close != target.length() - 1) {
+            throw new QueryExecutionException(
+                    "Invalid " + keyword + " statement: " + sql
+            );
+        }
+
+        String tableName = target.substring(0, open).trim();
+        String columnName = target.substring(open + 1, close).trim();
+
+        if (tableName.isBlank()
+                || tableName.chars().anyMatch(Character::isWhitespace)
+                || columnName.isBlank()
+                || columnName.contains(",")
+                || columnName.chars().anyMatch(Character::isWhitespace)) {
+            throw new QueryExecutionException(
+                    "Phase 16 CREATE INDEX supports exactly one indexed column."
+            );
+        }
+
+        return new CreateIndexCommand(
+                indexName,
+                tableName,
+                columnName,
+                unique
+        );
+    }
+
+    /**
+     * CREATE VIEW syntax'ini ayrÄ±ÅŸtÄ±rÄ±r.
+     *
+     * Desteklenen biÃ§im:
+     * CREATE VIEW view_name AS SELECT ...
+     */
+    private CreateViewCommand parseCreateViewCommand(String sql) {
+        String remaining =
+                stripOptionalSemicolon(
+                        sql.substring(
+                                "CREATE VIEW".length()
+                        ).trim()
+                );
+
+        int firstSpace =
+                findFirstWhitespace(remaining);
+
+        if (firstSpace <= 0) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW statement must contain a view name and AS SELECT definition."
+            );
+        }
+
+        String viewName =
+                remaining.substring(
+                        0,
+                        firstSpace
+                ).trim();
+
+        if (viewName.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW statement must contain a view name."
+            );
+        }
+
+        String definition =
+                remaining.substring(
+                        firstSpace + 1
+                ).trim();
+
+        String sourceSelect =
+                extractCreateViewSourceSelect(
+                        definition
+                );
+
+        validateCreateViewSourceSelect(
+                sourceSelect
+        );
+
+        return new CreateViewCommand(
+                viewName,
+                sourceSelect
+        );
+    }
+
+    private String extractCreateViewSourceSelect(
+            String definition
+    ) {
+
+        if (definition.length() < 2
+                || !definition.regionMatches(
+                true,
+                0,
+                "AS",
+                0,
+                2
+        )) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW must use AS before the SELECT statement."
+            );
+        }
+
+        if (definition.length() > 2
+                && !Character.isWhitespace(
+                definition.charAt(2)
+        )) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW must use AS before the SELECT statement."
+            );
+        }
+
+        String sourceSelect =
+                definition.substring(2).trim();
+
+        if (sourceSelect.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW source SELECT cannot be empty."
+            );
+        }
+
+        if (!sourceSelect.toUpperCase(Locale.ROOT)
+                .startsWith("SELECT ")) {
+            throw new QueryExecutionException(
+                    "CREATE VIEW source must be a SELECT statement."
+            );
+        }
+
+        return sourceSelect;
+    }
+
+    private void validateCreateViewSourceSelect(
+            String sourceSelect
+    ) {
+        try {
+            Statement statement =
+                    new SqlParser()
+                            .parse(
+                                    sourceSelect
+                            );
+
+            if (!(statement instanceof SelectStatement)) {
+                throw new QueryExecutionException(
+                        "CREATE VIEW source must be a SELECT statement."
+                );
+            }
+
+        } catch (QueryExecutionException exception) {
+            throw exception;
+
+        } catch (RuntimeException exception) {
+            throw new QueryExecutionException(
+                    "Invalid CREATE VIEW source SELECT: "
+                            + exception.getMessage(),
+                    exception
+            );
+        }
+    }
+
+    private int findFirstWhitespace(String value) {
+        for (int index = 0;
+             index < value.length();
+             index++) {
+
+            if (Character.isWhitespace(
+                    value.charAt(index)
+            )) {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private String stripOptionalSemicolon(String value) {
+        String result = value.trim();
+
+        if (result.endsWith(";")) {
+            result = result.substring(
+                    0,
+                    result.length() - 1
+            ).trim();
+        }
+
+        return result;
+    }
+
+
+    private AlterTableCommand parseAlterTableCommand(String sql) {
+        String remaining = sql.substring("ALTER TABLE".length()).trim();
+
+        int firstSpace = remaining.indexOf(' ');
+        if (firstSpace <= 0) {
+            throw new QueryExecutionException(
+                    "ALTER TABLE statement must contain a table name and action."
+            );
+        }
+
+        String tableName = remaining.substring(0, firstSpace).trim();
+        String actionText = remaining.substring(firstSpace + 1).trim();
+
+        if (tableName.isBlank() || actionText.isBlank()) {
+            throw new QueryExecutionException(
+                    "ALTER TABLE statement must contain a table name and action."
+            );
+        }
+
+        String upperAction = actionText.toUpperCase(Locale.ROOT);
+
+        if (upperAction.startsWith("ADD COLUMN ")) {
+            String definition = actionText.substring("ADD COLUMN".length()).trim();
+            String[] parts = definition.split("\\s+");
+            if (parts.length != 2) {
+                throw new QueryExecutionException(
+                        "ADD COLUMN must use 'ADD COLUMN name type' syntax."
+                );
+            }
+            parseDataType(parts[1]);
+            return new AlterTableCommand(
+                    tableName,
+                    new AddColumnAlterAction(parts[0], parts[1])
+            );
+        }
+
+        if (upperAction.startsWith("DROP COLUMN ")) {
+            String columnName = extractSingleAlterValue(actionText, "DROP COLUMN");
+            return new AlterTableCommand(
+                    tableName,
+                    new DropColumnAlterAction(columnName)
+            );
+        }
+
+        if (upperAction.startsWith("RENAME COLUMN ")) {
+            String rename = actionText.substring("RENAME COLUMN".length()).trim();
+            String[] parts = rename.split("(?i)\\s+TO\\s+", -1);
+            if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()
+                    || parts[0].trim().contains(" ") || parts[1].trim().contains(" ")) {
+                throw new QueryExecutionException(
+                        "RENAME COLUMN must use 'RENAME COLUMN old_name TO new_name' syntax."
+                );
+            }
+            return new AlterTableCommand(
+                    tableName,
+                    new RenameColumnAlterAction(parts[0].trim(), parts[1].trim())
+            );
+        }
+
+        if (upperAction.startsWith("RENAME TO ")) {
+            String newTableName = extractSingleAlterValue(actionText, "RENAME TO");
+            return new AlterTableCommand(
+                    tableName,
+                    new RenameTableAlterAction(newTableName)
+            );
+        }
+
+        if (upperAction.startsWith("ALTER COLUMN ")) {
+            String alter = actionText.substring("ALTER COLUMN".length()).trim();
+            String[] parts = alter.split("\\s+", 2);
+            if (parts.length != 2 || parts[0].isBlank()) {
+                throw new QueryExecutionException(
+                        "ALTER COLUMN requires a column name and operation."
+                );
+            }
+
+            String operation = parts[1].trim().toUpperCase(Locale.ROOT);
+            if (operation.equals("SET NOT NULL")) {
+                return new AlterTableCommand(
+                        tableName,
+                        new AlterColumnSetNotNullAction(parts[0])
+                );
+            }
+            if (operation.equals("DROP NOT NULL")) {
+                return new AlterTableCommand(
+                        tableName,
+                        new AlterColumnDropNotNullAction(parts[0])
+                );
+            }
+
+            throw new QueryExecutionException(
+                    "Unsupported ALTER COLUMN operation: " + parts[1].trim()
+            );
+        }
+
+        if (upperAction.startsWith("ADD ")) {
+            String constraintDefinition = actionText.substring("ADD".length()).trim();
+            String constraintName = null;
+            String upperConstraint = constraintDefinition.toUpperCase(Locale.ROOT);
+
+            if (upperConstraint.startsWith("CONSTRAINT ")) {
+                String namedDefinition =
+                        constraintDefinition.substring("CONSTRAINT".length()).trim();
+
+                int nameEnd = namedDefinition.indexOf(' ');
+
+                if (nameEnd <= 0 || nameEnd == namedDefinition.length() - 1) {
+                    throw new QueryExecutionException(
+                            "ADD CONSTRAINT requires a constraint name and definition."
+                    );
+                }
+
+                constraintName = namedDefinition.substring(0, nameEnd).trim();
+                constraintDefinition = namedDefinition.substring(nameEnd + 1).trim();
+                upperConstraint = constraintDefinition.toUpperCase(Locale.ROOT);
+            }
+
+            Constraint constraint;
+
+            try {
+                if (upperConstraint.startsWith("PRIMARY KEY")) {
+                    constraint = new PrimaryKeyConstraint(
+                            constraintName,
+                            parseConstraintColumnList(constraintDefinition, "PRIMARY KEY")
+                    );
+                } else if (upperConstraint.startsWith("UNIQUE")) {
+                    constraint = new UniqueConstraint(
+                            constraintName,
+                            parseConstraintColumnList(constraintDefinition, "UNIQUE")
+                    );
+                } else if (upperConstraint.startsWith("FOREIGN KEY")) {
+                    constraint = parseForeignKeyConstraint(
+                            constraintDefinition,
+                            constraintName
+                    );
+                } else {
+                    throw new QueryExecutionException(
+                            "Unsupported ALTER TABLE ADD operation: " + constraintDefinition
+                    );
+                }
+            } catch (IllegalArgumentException exception) {
+                throw new QueryExecutionException(
+                        "Invalid ALTER TABLE constraint: "
+                                + constraintDefinition,
+                        exception
+                );
+            }
+
+            return new AlterTableCommand(
+                    tableName,
+                    new AddConstraintAlterAction(constraint)
+            );
+        }
+
+        if (upperAction.startsWith("DROP CONSTRAINT ")) {
+            String constraintName = extractSingleAlterValue(actionText, "DROP CONSTRAINT");
+            return new AlterTableCommand(
+                    tableName,
+                    new DropConstraintAlterAction(constraintName)
+            );
+        }
+
+        throw new QueryExecutionException(
+                "Unsupported ALTER TABLE action: " + actionText
+        );
+    }
+
+    private String extractSingleAlterValue(
+            String actionText,
+            String keyword
+    ) {
+        String value = actionText.substring(keyword.length()).trim();
+
+        if (value.isBlank() || value.chars().anyMatch(Character::isWhitespace)) {
+            throw new QueryExecutionException(
+                    keyword + " requires exactly one name."
+            );
+        }
+
+        return value;
+    }
+
+    private CreateTableCommand parseCreateTableCommand(String sql) {
+        int openParenthesisIndex = sql.indexOf('(');
+        int closeParenthesisIndex = sql.lastIndexOf(')');
+
+        if (openParenthesisIndex < 0
+                || closeParenthesisIndex < 0
+                || closeParenthesisIndex <= openParenthesisIndex) {
+            throw new QueryExecutionException(
+                    "Invalid CREATE TABLE statement: " + sql
+            );
+        }
+
+        String tableName = sql.substring(
+                "CREATE TABLE".length(),
+                openParenthesisIndex
+        ).trim();
+
+        if (tableName.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE TABLE statement must contain a table name."
+            );
+        }
+
+        String definitionSection = sql.substring(
+                openParenthesisIndex + 1,
+                closeParenthesisIndex
+        ).trim();
+
+        if (definitionSection.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE TABLE statement must contain columns."
+            );
+        }
+
+        String remainingText = sql.substring(
+                closeParenthesisIndex + 1
+        ).trim();
+
+        if (!remainingText.isEmpty()) {
+            throw new QueryExecutionException(
+                    "Unexpected text after CREATE TABLE definition: "
+                            + remainingText
+            );
+        }
+
+        ParsedTableDefinition parsed =
+                parseTableDefinitions(definitionSection);
+
+        return new CreateTableCommand(
+                tableName,
+                parsed.columns(),
+                parsed.constraints()
+        );
+    }
+
+    /**
+     * CREATE TABLE iÃ§indeki tanÄ±mlarÄ± yalnÄ±zca top-level virgÃ¼llerden bÃ¶ler.
+     * BÃ¶ylece PRIMARY KEY(a,b) ve UNIQUE(a,b) bozulmaz.
+     */
+    private List<String> splitTopLevelDefinitions(String section) {
+        List<String> definitions = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int depth = 0;
+
+        for (int index = 0; index < section.length(); index++) {
+            char character = section.charAt(index);
+
+            if (character == '(') {
+                depth++;
+                current.append(character);
+                continue;
+            }
+
+            if (character == ')') {
+                depth--;
+
+                if (depth < 0) {
+                    throw new QueryExecutionException(
+                            "Unbalanced parentheses in CREATE TABLE definition."
+                    );
+                }
+
+                current.append(character);
+                continue;
+            }
+
+            if (character == ',' && depth == 0) {
+                addDefinition(definitions, current);
+                current.setLength(0);
+                continue;
+            }
+
+            current.append(character);
+        }
+
+        if (depth != 0) {
+            throw new QueryExecutionException(
+                    "Unbalanced parentheses in CREATE TABLE definition."
+            );
+        }
+
+        addDefinition(definitions, current);
+        return List.copyOf(definitions);
+    }
+
+    private List<String> splitTopLevelSqlList(String section) {
+        List<String> values = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int depth = 0;
+        boolean insideSingleQuote = false;
+        boolean insideDoubleQuote = false;
+
+        for (int index = 0;
+             index < section.length();
+             index++) {
+
+            char character = section.charAt(index);
+
+            if (character == '\''
+                    && !insideDoubleQuote) {
+                insideSingleQuote = !insideSingleQuote;
+                current.append(character);
+                continue;
+            }
+
+            if (character == '"'
+                    && !insideSingleQuote) {
+                insideDoubleQuote = !insideDoubleQuote;
+                current.append(character);
+                continue;
+            }
+
+            if (!insideSingleQuote
+                    && !insideDoubleQuote
+                    && character == '(') {
+                depth++;
+                current.append(character);
+                continue;
+            }
+
+            if (!insideSingleQuote
+                    && !insideDoubleQuote
+                    && character == ')') {
+                depth--;
+
+                if (depth < 0) {
+                    throw new QueryExecutionException(
+                            "Unbalanced parentheses in SQL list."
+                    );
+                }
+
+                current.append(character);
+                continue;
+            }
+
+            if (character == ','
+                    && !insideSingleQuote
+                    && !insideDoubleQuote
+                    && depth == 0) {
+                addDefinition(values, current);
+                current.setLength(0);
+                continue;
+            }
+
+            current.append(character);
+        }
+
+        if (depth != 0
+                || insideSingleQuote
+                || insideDoubleQuote) {
+            throw new QueryExecutionException(
+                    "Unbalanced SQL list."
+            );
+        }
+
+        addDefinition(values, current);
+        return List.copyOf(values);
+    }
+
+    private void addDefinition(
+            List<String> definitions,
+            StringBuilder current
+    ) {
+        String value = current.toString().trim();
+
+        if (value.isBlank()) {
+            throw new QueryExecutionException(
+                    "CREATE TABLE definition cannot be blank."
+            );
+        }
+
+        definitions.add(value);
+    }
+
+    private ParsedTableDefinition parseTableDefinitions(String section) {
+        List<Column> columns = new ArrayList<>();
+        List<Constraint> constraints = new ArrayList<>();
+
+        for (String definition : splitTopLevelDefinitions(section)) {
+            String upper = definition.toUpperCase(Locale.ROOT);
+
+            if (upper.startsWith("PRIMARY KEY")) {
+                constraints.add(
+                        new PrimaryKeyConstraint(
+                                parseConstraintColumnList(
+                                        definition,
+                                        "PRIMARY KEY"
+                                )
+                        )
+                );
+                continue;
+            }
+
+            if (upper.startsWith("UNIQUE")) {
+                constraints.add(
+                        new UniqueConstraint(
+                                parseConstraintColumnList(
+                                        definition,
+                                        "UNIQUE"
+                                )
+                        )
+                );
+                continue;
+            }
+
+            if (upper.startsWith("FOREIGN KEY")) {
+                constraints.add(
+                        parseForeignKeyConstraint(definition)
+                );
+                continue;
+            }
+
+            parseColumnDefinition(
+                    definition,
+                    columns,
+                    constraints
+            );
+        }
+
+        if (columns.isEmpty()) {
+            throw new QueryExecutionException(
+                    "CREATE TABLE statement must contain valid columns."
+            );
+        }
+
+        return new ParsedTableDefinition(
+                List.copyOf(columns),
+                List.copyOf(constraints)
+        );
+    }
+
+    private void parseColumnDefinition(
+            String definition,
+            List<Column> columns,
+            List<Constraint> constraints
+    ) {
+        String[] parts = definition.trim().split("\\s+");
+
+        if (parts.length < 2) {
+            throw new QueryExecutionException(
+                    "Invalid column definition: " + definition
+            );
+        }
+
+        String columnName = parts[0];
+        ColumnTypeDefinition typeDefinition = parseColumnType(parts[1]);
+
+        columns.add(
+                Column.fromTypeDefinition(
+                        columnName,
+                        typeDefinition
+                )
+        );
+
+        int index = 2;
+
+        while (index < parts.length) {
+            String token = parts[index].toUpperCase(Locale.ROOT);
+
+            if ("NOT".equals(token)) {
+                if (index + 1 >= parts.length
+                        || !"NULL".equalsIgnoreCase(parts[index + 1])) {
+                    throw new QueryExecutionException(
+                            "Expected NULL after NOT in column definition: "
+                                    + definition
+                    );
+                }
+
+                constraints.add(
+                        new NotNullConstraint(columnName)
+                );
+                index += 2;
+                continue;
+            }
+
+            if ("UNIQUE".equals(token)) {
+                constraints.add(
+                        new UniqueConstraint(columnName)
+                );
+                index++;
+                continue;
+            }
+
+            if ("PRIMARY".equals(token)) {
+                if (index + 1 >= parts.length
+                        || !"KEY".equalsIgnoreCase(parts[index + 1])) {
+                    throw new QueryExecutionException(
+                            "Expected KEY after PRIMARY in column definition: "
+                                    + definition
+                    );
+                }
+
+                constraints.add(
+                        new PrimaryKeyConstraint(columnName)
+                );
+                index += 2;
+                continue;
+            }
+
+            throw new QueryExecutionException(
+                    "Unsupported column constraint in definition: "
+                            + definition
+            );
+        }
+    }
+
+
+    private ForeignKeyConstraint parseForeignKeyConstraint(
+            String definition
+    ) {
+        return parseForeignKeyConstraint(definition, null);
+    }
+
+    private ForeignKeyConstraint parseForeignKeyConstraint(
+            String definition,
+            String constraintName
+    ) {
+        String remaining = definition.substring(
+                "FOREIGN KEY".length()
+        ).trim();
+
+        if (!remaining.startsWith("(")) {
+            throw new QueryExecutionException(
+                    "FOREIGN KEY constraint must start with a local column list: "
+                            + definition
+            );
+        }
+
+        int localCloseIndex = remaining.indexOf(')');
+
+        if (localCloseIndex <= 1) {
+            throw new QueryExecutionException(
+                    "FOREIGN KEY constraint must contain at least one local column: "
+                            + definition
+            );
+        }
+
+        String localColumnsPart = remaining.substring(
+                1,
+                localCloseIndex
+        ).trim();
+
+        List<String> localColumns = parseColumnNames(
+                localColumnsPart,
+                "FOREIGN KEY"
+        );
+
+        String referenceSection = remaining.substring(
+                localCloseIndex + 1
+        ).trim();
+
+        String referenceUpper = referenceSection.toUpperCase(Locale.ROOT);
+
+        if (!referenceUpper.startsWith("REFERENCES")) {
+            throw new QueryExecutionException(
+                    "FOREIGN KEY constraint must contain REFERENCES: "
+                            + definition
+            );
+        }
+
+        String referenceTarget = referenceSection.substring(
+                "REFERENCES".length()
+        ).trim();
+
+        int referenceOpenIndex = referenceTarget.indexOf('(');
+        int referenceCloseIndex = referenceOpenIndex < 0
+                ? -1
+                : referenceTarget.indexOf(')', referenceOpenIndex + 1);
+
+        if (referenceOpenIndex <= 0
+                || referenceCloseIndex <= referenceOpenIndex) {
+            throw new QueryExecutionException(
+                    "REFERENCES must use 'table(column, ...)' syntax: "
+                            + definition
+            );
+        }
+
+        String referencedTableName = referenceTarget.substring(
+                0,
+                referenceOpenIndex
+        ).trim();
+
+        if (referencedTableName.isBlank()
+                || referencedTableName.chars().anyMatch(Character::isWhitespace)) {
+            throw new QueryExecutionException(
+                    "FOREIGN KEY must reference a valid table name: "
+                            + definition
+            );
+        }
+
+        String referencedColumnsPart = referenceTarget.substring(
+                referenceOpenIndex + 1,
+                referenceCloseIndex
+        ).trim();
+
+        List<String> referencedColumns = parseColumnNames(
+                referencedColumnsPart,
+                "FOREIGN KEY REFERENCES"
+        );
+
+        if (localColumns.size() != referencedColumns.size()) {
+            throw new QueryExecutionException(
+                    "FOREIGN KEY local and referenced column counts must match: "
+                            + definition
+            );
+        }
+
+        String referentialActionSection = referenceTarget.substring(
+                referenceCloseIndex + 1
+        ).trim();
+
+        ReferentialActions referentialActions = parseReferentialActions(
+                referentialActionSection,
+                definition
+        );
+
+        try {
+            return new ForeignKeyConstraint(
+                    constraintName,
+                    localColumns,
+                    referencedTableName,
+                    referencedColumns,
+                    referentialActions.onDelete(),
+                    referentialActions.onUpdate()
+            );
+        } catch (IllegalArgumentException exception) {
+            throw new QueryExecutionException(
+                    "Invalid FOREIGN KEY constraint: " + definition,
+                    exception
+            );
+        }
+    }
+
+    private ReferentialActions parseReferentialActions(
+            String actionSection,
+            String definition
+    ) {
+        ReferentialAction onDelete = ReferentialAction.RESTRICT;
+        ReferentialAction onUpdate = ReferentialAction.RESTRICT;
+
+        if (actionSection == null || actionSection.isBlank()) {
+            return new ReferentialActions(onDelete, onUpdate);
+        }
+
+        String[] tokens = actionSection.trim().split("\\s+");
+        boolean deleteDefined = false;
+        boolean updateDefined = false;
+        int index = 0;
+
+        while (index < tokens.length) {
+            if (!tokens[index].equalsIgnoreCase("ON") || index + 2 >= tokens.length) {
+                throw invalidReferentialActionSyntax(definition);
+            }
+
+            String event = tokens[index + 1].toUpperCase(Locale.ROOT);
+            boolean isDelete = event.equals("DELETE");
+            boolean isUpdate = event.equals("UPDATE");
+
+            if (!isDelete && !isUpdate) {
+                throw invalidReferentialActionSyntax(definition);
+            }
+
+            if (isDelete && deleteDefined) {
+                throw new QueryExecutionException(
+                        "FOREIGN KEY cannot define ON DELETE more than once: "
+                                + definition
+                );
+            }
+
+            if (isUpdate && updateDefined) {
+                throw new QueryExecutionException(
+                        "FOREIGN KEY cannot define ON UPDATE more than once: "
+                                + definition
+                );
+            }
+
+            String actionToken = tokens[index + 2].toUpperCase(Locale.ROOT);
+            ReferentialAction action;
+            int consumed;
+
+            switch (actionToken) {
+                case "CASCADE" -> {
+                    action = ReferentialAction.CASCADE;
+                    consumed = 3;
+                }
+                case "RESTRICT" -> {
+                    action = ReferentialAction.RESTRICT;
+                    consumed = 3;
+                }
+                case "SET" -> {
+                    if (index + 3 >= tokens.length
+                            || !tokens[index + 3].equalsIgnoreCase("NULL")) {
+                        throw invalidReferentialActionSyntax(definition);
+                    }
+                    action = ReferentialAction.SET_NULL;
+                    consumed = 4;
+                }
+                default -> throw invalidReferentialActionSyntax(definition);
+            }
+
+            if (isDelete) {
+                onDelete = action;
+                deleteDefined = true;
+            } else {
+                onUpdate = action;
+                updateDefined = true;
+            }
+
+            index += consumed;
+        }
+
+        return new ReferentialActions(onDelete, onUpdate);
+    }
+
+    private QueryExecutionException invalidReferentialActionSyntax(
+            String definition
+    ) {
+        return new QueryExecutionException(
+                "FOREIGN KEY referential action must use "
+                        + "'ON DELETE|UPDATE CASCADE|RESTRICT|SET NULL' syntax: "
+                        + definition
+        );
+    }
+
+    private record ReferentialActions(
+            ReferentialAction onDelete,
+            ReferentialAction onUpdate
+    ) {
+    }
+
+    private List<String> parseColumnNames(
+            String content,
+            String constraintName
+    ) {
+        if (content.isBlank()) {
+            throw new QueryExecutionException(
+                    constraintName + " constraint must contain at least one column."
+            );
+        }
+
+        List<String> columns = new ArrayList<>();
+
+        for (String part : content.split(",", -1)) {
+            String columnName = part.trim();
+
+            if (columnName.isBlank()) {
+                throw new QueryExecutionException(
+                        "Invalid empty column in "
+                                + constraintName
+                                + " constraint."
+                );
+            }
+
+            columns.add(columnName);
+        }
+
+        return List.copyOf(columns);
+    }
+
+    private List<String> parseConstraintColumnList(
+            String definition,
+            String keyword
+    ) {
+        String remaining = definition.substring(
+                keyword.length()
+        ).trim();
+
+        if (!remaining.startsWith("(") || !remaining.endsWith(")")) {
+            throw new QueryExecutionException(
+                    keyword + " constraint must use '(column, ...)' syntax: "
+                            + definition
+            );
+        }
+
+        String content = remaining.substring(
+                1,
+                remaining.length() - 1
+        ).trim();
+
+        if (content.isBlank()) {
+            throw new QueryExecutionException(
+                    keyword + " constraint must contain at least one column."
+            );
+        }
+
+        return parseColumnNames(
+                content,
+                keyword
+        );
+    }
+
+    private DataType parseDataType(String value) {
+        return parseColumnType(value).dataType();
+    }
+
+    private ColumnTypeDefinition parseColumnType(String value) {
+        try {
+            return ColumnTypeDefinition.parse(value);
+        } catch (RuntimeException exception) {
+            throw new QueryExecutionException(
+                    "Unsupported data type: " + value,
+                    exception
+            );
+        }
+    }
+
+    private String extractValueAfterKeyword(
+            String sql,
+            String keyword
+    ) {
+        String value = sql.substring(keyword.length()).trim();
+
+        if (value.isBlank()) {
+            throw new QueryExecutionException(
+                    keyword + " statement requires a name."
+            );
+        }
+
+        if (value.contains(" ")) {
+            throw new QueryExecutionException(
+                    "Invalid value after "
+                            + keyword
+                            + ": "
+                            + value
+            );
+        }
+
+        return value;
+    }
+
+    private record ParsedTableDefinition(
+            List<Column> columns,
+            List<Constraint> constraints
+    ) {
+    }
+}
+
