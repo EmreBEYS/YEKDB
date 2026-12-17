@@ -3,6 +3,9 @@ package com.yekdb.database;
 import com.yekdb.database.exception.DatabaseAlreadyExistsException;
 import com.yekdb.database.exception.DatabaseNotFoundException;
 import com.yekdb.database.exception.DatabaseOperationException;
+import com.yekdb.procedure.ProcedureCatalogStore;
+import com.yekdb.trigger.TriggerCatalog;
+import com.yekdb.view.ViewCatalog;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -201,7 +204,10 @@ public class DatabaseManager {
                 new Database(
                         normalizedName,
                         databasePath,
-                        metadata
+                        metadata,
+                        new ViewCatalog(),
+                        new TriggerCatalog(),
+                        ProcedureCatalogStore.load(databasePath)
                 );
 
         currentDatabase = database;

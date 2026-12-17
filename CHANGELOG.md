@@ -2,6 +2,16 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [Unreleased] - Sprint 01-13
+
+### Added
+
+- Persist procedure definitions and metadata atomically in each database directory.
+- Recover the procedure catalog when a database is selected and reject corrupt catalogs.
+- Validate recovered procedure bodies against table, view and procedure dependencies.
+- Add `DESCRIBE PROCEDURE` alongside the existing `SHOW PROCEDURES` metadata views.
+- Cover restart recovery, metadata version retention, durable drops and corrupt-catalog handling.
+
 ## [1.0.23] - 2026-12-15
 
 ### Stage 3 — Transaction & Concurrency Control

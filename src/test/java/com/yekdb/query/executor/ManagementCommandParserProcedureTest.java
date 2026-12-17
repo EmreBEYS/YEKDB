@@ -3,6 +3,7 @@ package com.yekdb.query.executor;
 import com.yekdb.query.command.CallProcedureCommand;
 import com.yekdb.query.command.Command;
 import com.yekdb.query.command.CreateProcedureCommand;
+import com.yekdb.query.command.DescribeProcedureCommand;
 import com.yekdb.query.command.DropProcedureCommand;
 import com.yekdb.query.command.ShowProcedureCommand;
 import com.yekdb.query.command.ShowProceduresCommand;
@@ -257,6 +258,15 @@ class ManagementCommandParserProcedureTest {
                 "create_user",
                 show.getProcedureName()
         );
+    }
+
+    @Test
+    void shouldParseDescribeProcedureCommand() {
+        DescribeProcedureCommand describe = assertInstanceOf(
+                DescribeProcedureCommand.class,
+                parser.parse("DESCRIBE PROCEDURE create_user;"));
+
+        assertEquals("create_user", describe.getProcedureName());
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.yekdb.query.command.CreateTableCommand;
 import com.yekdb.query.command.CreateTriggerCommand;
 import com.yekdb.query.command.CreateViewCommand;
 import com.yekdb.query.command.DeleteCommand;
+import com.yekdb.query.command.DescribeProcedureCommand;
 import com.yekdb.query.command.DropDatabaseCommand;
 import com.yekdb.query.command.DropIndexCommand;
 import com.yekdb.query.command.DropProcedureCommand;
@@ -55,6 +56,8 @@ import com.yekdb.query.statement.TableReference;
 import com.yekdb.procedure.ProcedureDefinition;
 import com.yekdb.procedure.ProcedureMetadata;
 import com.yekdb.procedure.ProcedureCatalog;
+import com.yekdb.procedure.ProcedureCatalogStore;
+import com.yekdb.procedure.ProcedureParameter;
 import com.yekdb.procedure.exception.ProcedureNotFoundException;
 import com.yekdb.storage.record.Row;
 import com.yekdb.storage.record.RecordManager;
@@ -201,6 +204,9 @@ public final class QueryExecutor implements AutoCloseable {
      * Stored procedure body çalıştırma ve parametre bağlamını yönetir.
      */
     private final ProcedureExecutionSupport procedureExecutionSupport;
+
+    /** Procedure şema ve bağımlılıklarını oluşturma/recovery sırasında doğrular. */
+    private final ProcedureDependencyValidator procedureDependencyValidator;
 
     /**
      * EXPLAIN SELECT plan satırlarını optimizer üzerinden üretir.
@@ -475,6 +481,9 @@ public final class QueryExecutor implements AutoCloseable {
 
         this.procedureExecutionSupport =
                 new ProcedureExecutionSupport();
+
+        this.procedureDependencyValidator =
+                new ProcedureDependencyValidator();
 
         this.explainExecutionSupport =
                 new ExplainCommandExecutionSupport();
@@ -926,6 +935,14 @@ public final class QueryExecutor implements AutoCloseable {
             }
 
             if (command
+                    instanceof DescribeProcedureCommand value) {
+
+                return executeDescribeProcedure(
+                        value
+                );
+            }
+
+            if (command
                     instanceof CallProcedureCommand value) {
 
                 return executeCallProcedure(
@@ -1240,6 +1257,10 @@ public final class QueryExecutor implements AutoCloseable {
 
         if (command instanceof ShowProcedureCommand) {
             return "SHOW PROCEDURE";
+        }
+
+        if (command instanceof DescribeProcedureCommand) {
+            return "DESCRIBE PROCEDURE";
         }
 
         if (command instanceof CallProcedureCommand) {
@@ -1771,6 +1792,11 @@ public final class QueryExecutor implements AutoCloseable {
 
         tableManager.loadCatalog();
 
+        procedureDependencyValidator.validateCatalog(
+                database,
+                tableManager
+        );
+
         indexManager =
                 new IndexManager(
                         database.getDatabasePath()
@@ -2102,13 +2128,6 @@ public final class QueryExecutor implements AutoCloseable {
                         command.getBody()
                 );
 
-        ProcedureMetadata metadata =
-                createProcedureMetadata(
-                        database,
-                        definition,
-                        command.isReplaceExisting()
-                );
-
         ProcedureCatalog catalog =
                 database.getProcedureCatalog();
 
@@ -2122,14 +2141,38 @@ public final class QueryExecutor implements AutoCloseable {
             );
         }
 
+        ProcedureMetadata metadata =
+                createProcedureMetadata(
+                        database,
+                        definition,
+                        command.isReplaceExisting()
+                );
+
+        procedureDependencyValidator.validate(
+                definition,
+                database,
+                requireTableManager()
+        );
+
         if (command.isReplaceExisting()
                 && catalog.containsProcedure(
                 definition.getProcedureName()
         )) {
+            ProcedureDefinition previousDefinition =
+                    catalog.getProcedure(definition.getProcedureName());
+            ProcedureMetadata previousMetadata =
+                    catalog.getMetadata(definition.getProcedureName());
             catalog.replaceProcedure(
                     definition,
                     metadata
             );
+
+            try {
+                persistProcedureCatalog(database);
+            } catch (RuntimeException exception) {
+                catalog.replaceProcedure(previousDefinition, previousMetadata);
+                throw exception;
+            }
 
             return ExecuteResult.success(
                     "Procedure replaced successfully: "
@@ -2141,6 +2184,13 @@ public final class QueryExecutor implements AutoCloseable {
                         definition,
                         metadata
                 );
+
+        try {
+            persistProcedureCatalog(database);
+        } catch (RuntimeException exception) {
+            catalog.unregisterProcedure(definition.getProcedureName());
+            throw exception;
+        }
 
         return ExecuteResult.success(
                 "Procedure created successfully: "
@@ -2187,12 +2237,14 @@ public final class QueryExecutor implements AutoCloseable {
             DropProcedureCommand command
     ) {
 
+        Database database = requireCurrentDatabase();
+        ProcedureDefinition removedDefinition;
+        ProcedureMetadata removedMetadata;
+
         try {
-            requireCurrentDatabase()
-                    .getProcedureCatalog()
-                    .unregisterProcedure(
-                            command.getProcedureName()
-                    );
+            ProcedureCatalog catalog = database.getProcedureCatalog();
+            removedMetadata = catalog.getMetadata(command.getProcedureName());
+            removedDefinition = catalog.unregisterProcedure(command.getProcedureName());
 
         } catch (ProcedureNotFoundException exception) {
             if (!command.isIfExists()) {
@@ -2203,6 +2255,15 @@ public final class QueryExecutor implements AutoCloseable {
                     "Procedure did not exist: "
                             + command.getProcedureName()
             );
+        }
+
+        try {
+            persistProcedureCatalog(database);
+        } catch (RuntimeException exception) {
+            database.getProcedureCatalog().registerProcedure(
+                    removedDefinition,
+                    removedMetadata);
+            throw exception;
         }
 
         return ExecuteResult.success(
@@ -2361,6 +2422,66 @@ public final class QueryExecutor implements AutoCloseable {
                         )
                 )
         );
+    }
+
+    /** DESCRIBE PROCEDURE. */
+    private ExecuteResult executeDescribeProcedure(
+            DescribeProcedureCommand command
+    ) {
+        Database database = requireCurrentDatabase();
+        ProcedureDefinition procedure = database.getProcedureCatalog()
+                .getProcedure(command.getProcedureName());
+        ProcedureMetadata metadata = database.getProcedureCatalog()
+                .getMetadata(procedure.getProcedureName());
+
+        List<Row> rows = new ArrayList<>();
+        if (procedure.getParameters().isEmpty()) {
+            rows.add(new Row(List.of(
+                    procedure.getProcedureName(),
+                    0,
+                    "",
+                    "",
+                    procedure.getSignature(),
+                    procedure.getBody(),
+                    metadata.getVersion(),
+                    metadata.getCreatedAt().toString()
+            )));
+        } else {
+            for (int index = 0; index < procedure.getParameters().size(); index++) {
+                ProcedureParameter parameter = procedure.getParameters().get(index);
+                rows.add(new Row(List.of(
+                        procedure.getProcedureName(),
+                        index + 1,
+                        parameter.getName(),
+                        parameter.getTypeDefinition().declaration(),
+                        procedure.getSignature(),
+                        procedure.getBody(),
+                        metadata.getVersion(),
+                        metadata.getCreatedAt().toString()
+                )));
+            }
+        }
+
+        return ExecuteResult.selectSuccess(
+                "Procedure described successfully.",
+                List.of(
+                        new Column("procedure_name", DataType.STRING),
+                        new Column("parameter_position", DataType.INT),
+                        new Column("parameter_name", DataType.STRING),
+                        new Column("parameter_type", DataType.STRING),
+                        new Column("signature", DataType.STRING),
+                        new Column("body", DataType.STRING),
+                        new Column("version", DataType.INT),
+                        new Column("created_at", DataType.STRING)
+                ),
+                rows
+        );
+    }
+
+    private void persistProcedureCatalog(Database database) {
+        ProcedureCatalogStore.save(
+                database.getDatabasePath(),
+                database.getProcedureCatalog());
     }
 
     /**

@@ -190,7 +190,8 @@ and compatibility contract before storage or query behavior changes.
 - Automatic recovery rollback decision logging on database selection
 - End-to-end ACID integration regression coverage
 - Stored procedure catalog and metadata registry
-- SQL `CREATE PROCEDURE` / `DROP PROCEDURE` / `SHOW PROCEDURES` / `SHOW PROCEDURE` / `CALL` integration
+- SQL `CREATE PROCEDURE` / `DROP PROCEDURE` / `SHOW PROCEDURES` / `SHOW PROCEDURE` / `DESCRIBE PROCEDURE` / `CALL` integration
+- Atomic persistent procedure catalog, startup recovery, and schema/dependency validation
 - `CREATE OR REPLACE PROCEDURE` and `CREATE PROCEDURE IF NOT EXISTS`
 - `DROP PROCEDURE IF EXISTS`
 - Procedure parameters with positional and named argument binding
