@@ -41,6 +41,28 @@ class ProcedureCatalogStoreTest {
     }
 
     @Test
+    void loadsVersionOneParametersAsInputs() throws Exception {
+        Path file = temporaryDirectory.resolve(ProcedureCatalogStore.FILE_NAME);
+        try (var out = new java.io.DataOutputStream(Files.newOutputStream(file))) {
+            out.writeUTF("YEKDB PROCEDURE CATALOG");
+            out.writeInt(1);
+            out.writeInt(1);
+            out.writeUTF("lookup");
+            out.writeInt(1);
+            out.writeUTF("id");
+            out.writeUTF("INT");
+            out.writeUTF("SELECT * FROM users WHERE id = :id");
+            out.writeUTF("lookup");
+            out.writeInt(1);
+            out.writeUTF("2026-12-17T10:15");
+            out.writeInt(1);
+        }
+        var catalog = ProcedureCatalogStore.load(temporaryDirectory);
+        assertEquals(ProcedureParameter.Mode.IN,
+                catalog.getProcedure("lookup").getParameters().getFirst().getMode());
+    }
+
+    @Test
     void shouldRejectCorruptCatalog() throws Exception {
         Files.writeString(
                 temporaryDirectory.resolve(ProcedureCatalogStore.FILE_NAME),

@@ -2444,7 +2444,7 @@ public final class QueryExecutor implements AutoCloseable {
                     procedure.getSignature(),
                     procedure.getBody(),
                     metadata.getVersion(),
-                    metadata.getCreatedAt().toString()
+                    metadata.getCreatedAt().toString(), ""
             )));
         } else {
             for (int index = 0; index < procedure.getParameters().size(); index++) {
@@ -2457,7 +2457,7 @@ public final class QueryExecutor implements AutoCloseable {
                         procedure.getSignature(),
                         procedure.getBody(),
                         metadata.getVersion(),
-                        metadata.getCreatedAt().toString()
+                        metadata.getCreatedAt().toString(), parameter.getMode().name()
                 )));
             }
         }
@@ -2472,7 +2472,8 @@ public final class QueryExecutor implements AutoCloseable {
                         new Column("signature", DataType.STRING),
                         new Column("body", DataType.STRING),
                         new Column("version", DataType.INT),
-                        new Column("created_at", DataType.STRING)
+                        new Column("created_at", DataType.STRING),
+                        new Column("parameter_mode", DataType.STRING)
                 ),
                 rows
         );

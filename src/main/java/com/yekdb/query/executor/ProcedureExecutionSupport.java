@@ -104,48 +104,13 @@ final class ProcedureExecutionSupport {
             Function<String, ExecuteResult> sqlExecutor
     ) {
 
-            ExecuteResult lastResult = null;
-            int affectedRows = 0;
-
-            for (String statement : splitStatements(
-                    procedure.getBody()
-            )) {
-                String resolvedSql =
-                        resolveArguments(
-                                statement,
-                                boundArguments
-                        );
-
-                try {
-                    lastResult =
-                            sqlExecutor.apply(
-                                    resolvedSql
-                            );
-
-                    if (lastResult != null) {
-                        affectedRows += lastResult.getAffectedRows();
-                    }
-
-                } catch (RuntimeException exception) {
-                    throw new QueryExecutionException(
-                            "Procedure execution failed: "
-                                    + procedure.getProcedureName(),
-                            exception
-                    );
-                }
-            }
-
-            if (lastResult != null
-                    && (lastResult.hasColumns()
-                    || lastResult.hasRows())) {
-                return lastResult;
-            }
-
-            return ExecuteResult.success(
-                    "Procedure executed successfully: "
-                            + procedure.getProcedureName(),
-                    affectedRows
-            );
+        try {
+            return ProcedureProgram.parse(procedure).run(boundArguments,
+                    sql -> sqlExecutor.apply(resolveArguments(sql, boundArguments)));
+        } catch (RuntimeException failure) {
+            throw new QueryExecutionException("Procedure execution failed: "
+                    + procedure.getProcedureName() + ": " + failure.getMessage(), failure);
+        }
     }
 
     private Map<String, Object> bindArguments(
@@ -153,7 +118,8 @@ final class ProcedureExecutionSupport {
             List<Object> arguments
     ) {
         List<ProcedureParameter> parameters =
-                procedure.getParameters();
+                procedure.getParameters().stream()
+                        .filter(p -> p.getMode() == ProcedureParameter.Mode.IN).toList();
 
         if (parameters.size() != arguments.size()) {
             throw new QueryExecutionException(
@@ -207,7 +173,8 @@ final class ProcedureExecutionSupport {
             Map<String, Object> arguments
     ) {
         List<ProcedureParameter> parameters =
-                procedure.getParameters();
+                procedure.getParameters().stream()
+                        .filter(p -> p.getMode() == ProcedureParameter.Mode.IN).toList();
 
         if (parameters.size() != arguments.size()) {
             throw new QueryExecutionException(
@@ -304,59 +271,6 @@ final class ProcedureExecutionSupport {
         }
 
         activeProcedures.addLast(procedureKey);
-    }
-
-    private List<String> splitStatements(String body) {
-        java.util.ArrayList<String> statements =
-                new java.util.ArrayList<>();
-
-        StringBuilder current =
-                new StringBuilder();
-
-        boolean insideSingleQuote = false;
-        boolean insideDoubleQuote = false;
-
-        for (int index = 0;
-             index < body.length();
-             index++) {
-
-            char character =
-                    body.charAt(index);
-
-            if (character == '\''
-                    && !insideDoubleQuote) {
-                insideSingleQuote = !insideSingleQuote;
-            } else if (character == '"'
-                    && !insideSingleQuote) {
-                insideDoubleQuote = !insideDoubleQuote;
-            }
-
-            if (character == ';'
-                    && !insideSingleQuote
-                    && !insideDoubleQuote) {
-                addStatement(statements, current);
-                current.setLength(0);
-                continue;
-            }
-
-            current.append(character);
-        }
-
-        addStatement(statements, current);
-
-        return List.copyOf(statements);
-    }
-
-    private void addStatement(
-            List<String> statements,
-            StringBuilder current
-    ) {
-        String statement =
-                current.toString().trim();
-
-        if (!statement.isBlank()) {
-            statements.add(statement);
-        }
     }
 
     private String resolveArguments(
