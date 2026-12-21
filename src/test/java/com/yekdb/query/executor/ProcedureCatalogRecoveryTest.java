@@ -88,6 +88,23 @@ class ProcedureCatalogRecoveryTest {
         }
     }
 
+    @Test
+    void rejectsChangedColumnsEvenWhenTableNameSurvivesRestart() {
+        createPersistentProcedure();
+        DatabaseManager manager = new DatabaseManager(temporaryDirectory);
+        try (QueryExecutor executor = new QueryExecutor(manager, new StorageQueryDataSource(manager))) {
+            executor.execute("USE DATABASE recovery_db;");
+            executor.execute("DROP TABLE users;");
+            executor.execute("CREATE TABLE users (id INT, surname STRING);");
+        }
+        DatabaseManager reopened = new DatabaseManager(temporaryDirectory);
+        try (QueryExecutor executor = new QueryExecutor(reopened, new StorageQueryDataSource(reopened))) {
+            var failure = assertThrows(QueryExecutionException.class,
+                    () -> executor.execute("USE DATABASE recovery_db;"));
+            assertTrue(failure.getMessage().contains("users.name"));
+        }
+    }
+
     private void createPersistentProcedure() {
         DatabaseManager manager = new DatabaseManager(temporaryDirectory);
         try (QueryExecutor executor = new QueryExecutor(
