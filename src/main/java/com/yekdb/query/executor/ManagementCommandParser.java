@@ -573,9 +573,13 @@ final class ManagementCommandParser {
         for (String definition : splitTopLevelDefinitions(
                 parameterSection
         )) {
-            String[] parts =
-                    definition.trim()
-                            .split("\\s+", 2);
+            String[] parts = definition.trim().split("\\s+", 2);
+            ProcedureParameter.Mode mode = ProcedureParameter.Mode.IN;
+            if (parts.length == 2 && parts[1].matches("(?is)\\w+\\s+.+")
+                    && (parts[0].equalsIgnoreCase("IN") || parts[0].equalsIgnoreCase("OUT"))) {
+                mode = ProcedureParameter.Mode.valueOf(parts[0].toUpperCase(Locale.ROOT));
+                parts = parts[1].trim().split("\\s+", 2);
+            }
 
             if (parts.length != 2
                     || parts[0].isBlank()
@@ -592,7 +596,7 @@ final class ManagementCommandParser {
                                 parts[0],
                                 ColumnTypeDefinition.parse(
                                         parts[1].trim()
-                                )
+                                ), mode
                         )
                 );
 

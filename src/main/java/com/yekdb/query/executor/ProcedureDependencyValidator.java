@@ -13,7 +13,6 @@ import com.yekdb.query.mapper.StatementCommandMapper;
 import com.yekdb.query.parser.SqlParser;
 import com.yekdb.storage.table.TableManager;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +44,7 @@ final class ProcedureDependencyValidator {
             }
         }
 
-        for (String statement : splitStatements(definition.getBody())) {
+        for (String statement : ProcedureProgram.parse(definition).sqlStatements()) {
             Command command;
             try {
                 command = parseCommand(replaceParameters(statement));
@@ -111,33 +110,6 @@ final class ProcedureDependencyValidator {
         if (command instanceof UpdateCommand value) return value.getTableName();
         if (command instanceof DeleteCommand value) return value.getTableName();
         return null;
-    }
-
-    private List<String> splitStatements(String body) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean singleQuoted = false;
-        boolean doubleQuoted = false;
-
-        for (int index = 0; index < body.length(); index++) {
-            char character = body.charAt(index);
-            if (character == '\'' && !doubleQuoted) singleQuoted = !singleQuoted;
-            if (character == '"' && !singleQuoted) doubleQuoted = !doubleQuoted;
-
-            if (character == ';' && !singleQuoted && !doubleQuoted) {
-                addStatement(statements, current);
-                current.setLength(0);
-            } else {
-                current.append(character);
-            }
-        }
-        addStatement(statements, current);
-        return statements;
-    }
-
-    private void addStatement(List<String> statements, StringBuilder current) {
-        String statement = current.toString().trim();
-        if (!statement.isBlank()) statements.add(statement);
     }
 
     private String replaceParameters(String statement) {

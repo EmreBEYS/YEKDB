@@ -26,7 +26,7 @@ public final class ProcedureCatalogStore {
     public static final String FILE_NAME = "procedures.catalog";
 
     private static final String MAGIC = "YEKDB PROCEDURE CATALOG";
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
     private static final int MAX_ENTRY_COUNT = 100_000;
 
     private ProcedureCatalogStore() {
@@ -49,7 +49,7 @@ public final class ProcedureCatalogStore {
             if (!MAGIC.equals(magic)) {
                 throw invalid(catalogFile, "invalid header", null);
             }
-            if (formatVersion != FORMAT_VERSION) {
+            if (formatVersion < 1 || formatVersion > FORMAT_VERSION) {
                 throw invalid(catalogFile,
                         "unsupported format version: " + formatVersion, null);
             }
@@ -59,7 +59,7 @@ public final class ProcedureCatalogStore {
             }
 
             for (int index = 0; index < entryCount; index++) {
-                ProcedureDefinition definition = readDefinition(input);
+                ProcedureDefinition definition = readDefinition(input, formatVersion);
                 ProcedureMetadata metadata = readMetadata(input, definition);
                 catalog.registerProcedure(definition, metadata);
             }
@@ -123,6 +123,7 @@ public final class ProcedureCatalogStore {
         output.writeUTF(definition.getProcedureName());
         output.writeInt(definition.getParameterCount());
         for (ProcedureParameter parameter : definition.getParameters()) {
+            output.writeUTF(parameter.getMode().name());
             output.writeUTF(parameter.getName());
             output.writeUTF(parameter.getTypeDefinition().declaration());
         }
@@ -130,7 +131,7 @@ public final class ProcedureCatalogStore {
     }
 
     private static ProcedureDefinition readDefinition(
-            DataInputStream input
+            DataInputStream input, int formatVersion
     ) throws IOException {
         String name = input.readUTF();
         int parameterCount = input.readInt();
@@ -140,9 +141,11 @@ public final class ProcedureCatalogStore {
 
         List<ProcedureParameter> parameters = new ArrayList<>(parameterCount);
         for (int index = 0; index < parameterCount; index++) {
+            ProcedureParameter.Mode mode = formatVersion == 1 ? ProcedureParameter.Mode.IN
+                    : ProcedureParameter.Mode.valueOf(input.readUTF());
             parameters.add(new ProcedureParameter(
                     input.readUTF(),
-                    ColumnTypeDefinition.parse(input.readUTF())));
+                    ColumnTypeDefinition.parse(input.readUTF()), mode));
         }
         return new ProcedureDefinition(name, parameters, input.readUTF());
     }

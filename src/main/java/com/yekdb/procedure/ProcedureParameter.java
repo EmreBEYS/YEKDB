@@ -11,6 +11,9 @@ import java.util.Objects;
  */
 public final class ProcedureParameter {
 
+    public enum Mode { IN, OUT }
+
+    private final Mode mode;
     private final String name;
     private final ColumnTypeDefinition typeDefinition;
 
@@ -18,6 +21,15 @@ public final class ProcedureParameter {
             String name,
             ColumnTypeDefinition typeDefinition
     ) {
+        this(name, typeDefinition, Mode.IN);
+    }
+
+    public Mode getMode() {
+        return mode;
+    }
+
+    public ProcedureParameter(String name, ColumnTypeDefinition typeDefinition, Mode mode) {
+        this.mode = Objects.requireNonNull(mode);
         this.name =
                 ProcedureNameValidator.validateObjectName(
                         name,
@@ -51,7 +63,7 @@ public final class ProcedureParameter {
 
     @Override
     public String toString() {
-        return name + " " + typeDefinition.declaration();
+        return (mode == Mode.OUT ? "OUT " : "") + name + " " + typeDefinition.declaration();
     }
 
     @Override
@@ -64,14 +76,14 @@ public final class ProcedureParameter {
             return false;
         }
 
-        return name.equals(that.name)
+        return mode == that.mode && name.equals(that.name)
                 && typeDefinition.declaration()
                 .equals(that.typeDefinition.declaration());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(
+        return Objects.hash(mode,
                 name,
                 typeDefinition.declaration()
         );
