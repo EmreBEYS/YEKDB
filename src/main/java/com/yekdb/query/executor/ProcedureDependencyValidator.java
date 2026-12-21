@@ -66,6 +66,19 @@ final class ProcedureDependencyValidator {
                                 + " references missing table or view: " + tableName);
             }
 
+            if (tableName != null && !database.getViewCatalog().containsView(tableName)) {
+                var columns = command instanceof InsertCommand insert
+                        ? insert.getColumns()
+                        : command instanceof UpdateCommand update
+                        ? update.getUpdatedValues().keySet() : List.<String>of();
+                for (String column : columns) {
+                    if (!tableManager.getTable(tableName).hasColumn(column)) {
+                        throw new QueryExecutionException("Procedure " + definition.getProcedureName()
+                                + " references missing column: " + tableName + "." + column);
+                    }
+                }
+            }
+
             if (command instanceof CallProcedureCommand call
                     && !call.getProcedureName().equalsIgnoreCase(
                     definition.getProcedureName())
