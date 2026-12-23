@@ -106,6 +106,8 @@ public class TableManager {
 
         ensureDatabaseDirectoryExists();
 
+        TableRewrite.recover(databaseDirectory);
+
         TableCatalog recoveredCatalog =
                 new TableCatalog();
 
@@ -372,12 +374,6 @@ public class TableManager {
     }
 
 
-    /**
-     * Boş bir tabloya yeni sütun ekler.
-     *
-     * Mevcut satırların fiziksel row rewrite işlemi sonraki phase'e
-     * bırakıldığı için kayıt içeren tablolarda işlem reddedilir.
-     */
     public TableMetadata addColumn(
             String tableName,
             String columnName,
@@ -404,7 +400,7 @@ public class TableManager {
             Integer scale
     ) {
         Table current = getTable(tableName);
-        requireEmptyTableForStructuralAlter(tableName);
+
 
         List<Column> columns =
                 new java.util.ArrayList<>(current.getColumns());
@@ -421,21 +417,40 @@ public class TableManager {
 
     /**
      * ARRAY gibi element metadata'sı taşıyan tipler için tam type definition ile
-     * sütun ekler. Structural ALTER kuralı aynen korunur.
+     * sütun ekler.
      */
     public TableMetadata addColumn(
             String tableName,
             String columnName,
             ColumnTypeDefinition typeDefinition
     ) {
+        return addColumn(tableName, columnName, typeDefinition, null);
+    }
+
+    public TableMetadata changeColumn(String tableName, String name, ColumnTypeDefinition type, String literal) {
+        Table current = getTable(tableName);
+        Column old = current.getColumn(name);
+        if (type != null) {
+            requireColumnNotConstrained(current, name);
+            requireColumnNotReferencedByForeignKey(current.getTableName(), name);
+        }
+        Column replacement = new Column(old.getName(),
+                type == null ? ColumnTypeDefinition.parse(old.getTypeDeclaration()) : type,
+                type == null ? literal : old.defaultSql());
+        var columns = new java.util.ArrayList<>(current.getColumns());
+        columns.set(columns.indexOf(old), replacement);
+        return persistAlteredSchema(current, new Table(current.getTableName(), columns, current.getConstraints()));
+    }
+
+    public TableMetadata addColumn(String tableName, String columnName, ColumnTypeDefinition typeDefinition, String literal) {
         java.util.Objects.requireNonNull(typeDefinition, "typeDefinition");
 
         Table current = getTable(tableName);
-        requireEmptyTableForStructuralAlter(tableName);
+
 
         List<Column> columns =
                 new java.util.ArrayList<>(current.getColumns());
-        columns.add(Column.fromTypeDefinition(columnName, typeDefinition));
+        columns.add(new Column(columnName, typeDefinition, literal));
 
         Table updated = new Table(
                 current.getTableName(),
@@ -447,14 +462,14 @@ public class TableManager {
     }
 
     /**
-     * Boş bir tablodan sütun kaldırır.
+     * Mevcut satırları yeniden yazarak sütunu kaldırır.
      */
     public TableMetadata dropColumn(
             String tableName,
             String columnName
     ) {
         Table current = getTable(tableName);
-        requireEmptyTableForStructuralAlter(tableName);
+
 
         if (current.getColumnCount() <= 1) {
             throw new IllegalStateException(
@@ -509,14 +524,7 @@ public class TableManager {
 
         for (Column column : current.getColumns()) {
             if (column.getName().equalsIgnoreCase(target.getName())) {
-                columns.add(new Column(
-                        newColumnName,
-                        column.getDataType(),
-                        column.getLength(),
-                        column.getPrecision(),
-                        column.getScale(),
-                        column.getArrayElementType()
-                ));
+                columns.add(new Column(newColumnName, ColumnTypeDefinition.parse(column.getTypeDeclaration()), column.defaultSql()));
             } else {
                 columns.add(column);
             }
@@ -821,17 +829,6 @@ public class TableManager {
         return buffer.array();
     }
 
-    private void requireEmptyTableForStructuralAlter(
-            String tableName
-    ) {
-        if (hasActiveRows(tableName)) {
-            throw new IllegalStateException(
-                    "ALTER TABLE ADD/DROP COLUMN currently requires an empty table. "
-                            + "Existing rows will be supported by row rewrite in a later phase."
-            );
-        }
-    }
-
     /**
      * ALTER güvenlik kontrolünde gerçek row storage dosyasını kullanır.
      * .tbl header rowCount değeri DML kayıt sayısını temsil etmez.
@@ -963,12 +960,7 @@ public class TableManager {
         buffer.put(schemaBytes);
 
         try {
-            Files.write(
-                    tableFile,
-                    buffer.array(),
-                    StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE
-            );
+            TableRewrite.install(tableFile, resolveTableDataFile(tableName), buffer.array(), previousTable, updatedTable);
 
             tableCatalog.unregisterTable(tableName);
             tableCatalog.registerTable(updatedTable, updatedMetadata);
@@ -1687,6 +1679,8 @@ public class TableManager {
             builder.append(column.getName())
                     .append(":")
                     .append(column.getTypeDeclaration())
+                    .append(column.defaultSql() == null ? "" : " DEFAULT64 " +
+                            java.util.Base64.getEncoder().encodeToString(column.defaultSql().getBytes(StandardCharsets.UTF_8)))
                     .append(System.lineSeparator());
         }
 

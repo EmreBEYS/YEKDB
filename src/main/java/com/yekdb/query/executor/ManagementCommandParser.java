@@ -1360,17 +1360,13 @@ final class ManagementCommandParser {
 
         if (upperAction.startsWith("ADD COLUMN ")) {
             String definition = actionText.substring("ADD COLUMN".length()).trim();
-            String[] parts = definition.split("\\s+");
-            if (parts.length != 2) {
-                throw new QueryExecutionException(
-                        "ADD COLUMN must use 'ADD COLUMN name type' syntax."
-                );
-            }
-            parseDataType(parts[1]);
-            return new AlterTableCommand(
-                    tableName,
-                    new AddColumnAlterAction(parts[0], parts[1])
-            );
+            String[] parts = definition.split("\\s+", 2);
+            if (parts.length != 2) throw new QueryExecutionException("ADD COLUMN requires name and type");
+            String[] spec = parts[1].split("(?i)\\s+DEFAULT\\s+", 2);
+            parseDataType(spec[0]);
+            return new AlterTableCommand(tableName, spec.length == 1
+                    ? new AddColumnAlterAction(parts[0], spec[0])
+                    : new ColumnChange(parts[0], spec[0], spec[1]));
         }
 
         if (upperAction.startsWith("DROP COLUMN ")) {
@@ -1414,6 +1410,12 @@ final class ManagementCommandParser {
             }
 
             String operation = parts[1].trim().toUpperCase(Locale.ROOT);
+            if (operation.startsWith("TYPE "))
+                return new AlterTableCommand(tableName, new ColumnChange(parts[0], parts[1].substring(5).trim(), null));
+            if (operation.startsWith("SET DEFAULT "))
+                return new AlterTableCommand(tableName, new ColumnChange(parts[0], null, parts[1].substring(12).trim()));
+            if (operation.equals("DROP DEFAULT"))
+                return new AlterTableCommand(tableName, new ColumnChange(parts[0], null, null));
             if (operation.equals("SET NOT NULL")) {
                 return new AlterTableCommand(
                         tableName,

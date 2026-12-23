@@ -7,8 +7,19 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2163%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--12-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2179%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--15-blueviolet)
+
+## Sprint 01-15 — Schema evolution
+
+Populated tables support physical ADD/DROP COLUMN and ALTER COLUMN TYPE. Literal defaults persist across restarts. See the [migration plan and rollback tests](docs/SCHEMA_MIGRATIONS.md) for offline operation, dependencies and recovery.
+
+```sql
+ALTER TABLE orders ADD COLUMN region STRING DEFAULT 'TR';
+ALTER TABLE orders ALTER COLUMN quantity TYPE INT;
+ALTER TABLE orders ALTER COLUMN region SET DEFAULT 'EU';
+ALTER TABLE orders ALTER COLUMN region DROP DEFAULT;
+```
 
 ## Stage 3 complete — v1.0.23
 
@@ -16,7 +27,7 @@ Sprint 01-10 row locking, Sprint 01-11 MVCC and Sprint 01-12 Snapshot Isolation 
 
 Use BEGIN ISOLATION LEVEL REPEATABLE READ on an MVCC-enabled database for a transaction-wide snapshot. Stale writers abort their complete transaction and must retry with a new BEGIN. Snapshot Isolation permits write skew; historical reads use visibility scans and active snapshots conservatively pin vacuum history.
 
-See [Stage 3 report](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md), [isolation matrix](docs/ISOLATION_MATRIX.md) and [measured benchmark](docs/CONCURRENCY_BENCHMARK.md). The next stage has not been started.
+See [Stage 3 report](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md), [isolation matrix](docs/ISOLATION_MATRIX.md) and [measured benchmark](docs/CONCURRENCY_BENCHMARK.md).
 
 ## Sprint 01-11: MVCC row versions
 

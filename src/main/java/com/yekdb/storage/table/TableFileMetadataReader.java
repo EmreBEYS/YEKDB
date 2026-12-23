@@ -548,15 +548,10 @@ public class TableFileMetadataReader {
 
         try {
 
-            ColumnTypeDefinition typeDefinition =
-                    ColumnTypeDefinition.parse(
-                            dataTypeName
-                    );
-
-            return Column.fromTypeDefinition(
-                    columnName,
-                    typeDefinition
-            );
+            String[] parts = dataTypeName.split(" DEFAULT64 ", 2);
+            String literal = parts.length == 1 ? null : new String(
+                    java.util.Base64.getDecoder().decode(parts[1]), java.nio.charset.StandardCharsets.UTF_8);
+            return new Column(columnName, ColumnTypeDefinition.parse(parts[0]), literal);
 
         } catch (RuntimeException exception) {
 

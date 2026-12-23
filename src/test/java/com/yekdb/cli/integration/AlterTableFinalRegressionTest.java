@@ -54,11 +54,8 @@ class AlterTableFinalRegressionTest {
             ExecuteResult initialRows = executor.execute("SELECT * FROM users");
             assertEquals(2, initialRows.getRowCount());
 
-            QueryExecutionException addColumnException = assertThrows(
-                    QueryExecutionException.class,
-                    () -> executor.execute("ALTER TABLE users ADD COLUMN city STRING")
-            );
-            assertTrue(addColumnException.getMessage().contains("empty table"));
+            executor.execute("ALTER TABLE users ADD COLUMN city STRING");
+            executor.execute("ALTER TABLE users DROP COLUMN city");
             assertEquals(2, executor.execute("SELECT * FROM users").getRowCount());
 
             executor.execute(

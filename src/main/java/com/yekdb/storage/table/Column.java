@@ -69,17 +69,17 @@ public class Column {
             ColumnTypeDefinition arrayElementType,
             String userDefinedTypeName
     ) {
-        this.name = ColumnNameValidator.validate(name);
+        this(name, new ColumnTypeDefinition(dataType, length, precision, scale, arrayElementType, userDefinedTypeName), null);
+    }
 
-        ColumnTypeDefinition typeDefinition =
-                new ColumnTypeDefinition(
-                        dataType,
-                        length,
-                        precision,
-                        scale,
-                        arrayElementType,
-                        userDefinedTypeName
-                );
+    private final String defaultSql;
+    private final Object defaultValue;
+
+    public String defaultSql() { return defaultSql; }
+    public Object defaultValue() { return defaultValue; }
+
+    public Column(String name, ColumnTypeDefinition typeDefinition, String defaultSql) {
+        this.name = ColumnNameValidator.validate(name);
 
         this.dataType = typeDefinition.dataType();
         this.length = typeDefinition.length();
@@ -87,6 +87,8 @@ public class Column {
         this.scale = typeDefinition.scale();
         this.arrayElementType = typeDefinition.arrayElementType();
         this.userDefinedTypeName = typeDefinition.userDefinedTypeName();
+        this.defaultSql = defaultSql;
+        this.defaultValue = ColumnConversion.literal(this, defaultSql);
     }
 
     public static Column fromTypeDefinition(
@@ -247,7 +249,7 @@ public class Column {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Column column)) return false;
-        return name.equals(column.name)
+        return name.equals(column.name) && Objects.equals(defaultSql, column.defaultSql)
                 && dataType == column.dataType
                 && Objects.equals(length, column.length)
                 && Objects.equals(precision, column.precision)
@@ -259,7 +261,7 @@ public class Column {
 
     @Override
     public int hashCode() {
-        return Objects.hash(
+        return Objects.hash(defaultSql,
                 name,
                 dataType,
                 length,
