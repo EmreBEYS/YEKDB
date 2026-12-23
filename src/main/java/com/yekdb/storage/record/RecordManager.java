@@ -150,6 +150,12 @@ public final class RecordManager {
     }
 
     /** New records use the existing page, slot, WAL and buffer-pool path. */
+    /** Copy a visible row into a fresh migration file, preserving its logical ID. */
+    public synchronized void appendMigrated(long id, Row row) throws IOException {
+        appendVersion(new Record(id, RowSerializer.serialize(row)));
+        nextRecordId.accumulateAndGet(id + 1, Math::max);
+    }
+
     private RecordLocation appendVersion(Record record) throws IOException {
         byte[] bytes = RecordSerializer.serialize(record);
         if (bytes.length > Page.PAYLOAD_SIZE) throw new IllegalArgumentException("MVCC row exceeds page capacity");

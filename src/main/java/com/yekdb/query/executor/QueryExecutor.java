@@ -676,9 +676,31 @@ public final class QueryExecutor implements AutoCloseable {
      * Verilen Command nesnesini ilgili executor
      * veya management metoduna yönlendirir.
      */
-    public ExecuteResult execute(
-            Command command
-    ) {
+    // Keep the offline swap outside all concurrent SQL statements. Never wait
+    // for an upgrade from a trigger or procedure holding the shared latch.
+    private static final java.util.concurrent.locks.ReentrantReadWriteLock SCHEMA_LOCK =
+            new java.util.concurrent.locks.ReentrantReadWriteLock();
+    private static final java.util.concurrent.atomic.AtomicLong SCHEMA_VERSION = new java.util.concurrent.atomic.AtomicLong();
+    private long seenVersion = SCHEMA_VERSION.get();
+
+    public ExecuteResult execute(Command command) {
+        boolean alter = command instanceof AlterTableCommand;
+        java.util.concurrent.locks.Lock lock = alter ? SCHEMA_LOCK.writeLock() : SCHEMA_LOCK.readLock();
+        if (alter) {
+            if (!lock.tryLock()) throw new QueryExecutionException("Schema changes require idle SQL sessions");
+        } else lock.lock();
+        try {
+            if (seenVersion != SCHEMA_VERSION.get() && tableManager != null) {
+                tableManager.loadCatalog();
+                seenVersion = SCHEMA_VERSION.get();
+            }
+            return executeBound(command);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private ExecuteResult executeBound(Command command) {
         try (var scope = transactionManager.bind()) {
             boolean readTransaction = transactionManager.isMvccEnabled()
                     && (command instanceof SelectCommand || command instanceof ExplainCommand)
@@ -2637,12 +2659,22 @@ public final class QueryExecutor implements AutoCloseable {
             AlterTableCommand command
     ) {
 
-        ExecuteResult result = alterTableExecutor.execute(
-                requireTableManager(),
-                command
-        );
-        requireStatisticsCatalog().remove(command.tableName());
-        return result;
+        var action = command.action();
+        if ((action instanceof com.yekdb.query.command.AddColumnAlterAction
+                || action instanceof com.yekdb.query.command.DropColumnAlterAction
+                || action instanceof com.yekdb.query.command.ColumnChange change && change.type() != null)
+                && !indexManager.getIndexesForTable(requireCurrentDatabase().getName(), command.tableName()).isEmpty())
+            throw new QueryExecutionException("Drop indexes before rewriting table " + command.tableName());
+
+        acquireWriteLock(command.tableName());
+        try {
+            requireStatisticsCatalog().remove(command.tableName());
+            ExecuteResult result = alterTableExecutor.execute(requireTableManager(), command);
+            seenVersion = SCHEMA_VERSION.incrementAndGet();
+            return result;
+        } finally {
+            releaseAllWriteLocks();
+        }
     }
 
     /**

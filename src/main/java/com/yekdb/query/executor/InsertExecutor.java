@@ -312,24 +312,6 @@ public final class InsertExecutor {
             );
         }
 
-        /*
-         * Mevcut Row modeli halen tüm tablo sütunları
-         * için bir değer beklemektedir.
-         *
-         * NULL desteklenmektedir ancak eksik sütun,
-         * DEFAULT vb. davranışlar henüz desteklenmez.
-         */
-        if (columns.size() !=
-                table.getColumnCount()) {
-
-            throw new IllegalArgumentException(
-                    "INSERT command must provide a value for every " +
-                            "table column. Expected: " +
-                            table.getColumnCount() +
-                            ", actual: " +
-                            columns.size()
-            );
-        }
     }
 
     /**
@@ -355,6 +337,10 @@ public final class InsertExecutor {
                             tableColumn.getName()
                     );
 
+            if (commandColumnIndex < 0 && tableColumn.defaultSql() != null) {
+                orderedValues.add(tableColumn.defaultValue());
+                continue;
+            }
             if (commandColumnIndex < 0) {
 
                 throw new IllegalArgumentException(

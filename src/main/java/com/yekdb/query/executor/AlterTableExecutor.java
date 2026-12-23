@@ -17,17 +17,8 @@ import com.yekdb.storage.table.TableManager;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * ALTER TABLE komutlarının execution katmanıdır.
- *
- * Sprint 00-26 Phase 3 kapsamında ilk fiziksel şema işlemleri:
- * - ADD COLUMN
- * - DROP COLUMN
- * - RENAME COLUMN
- *
- * ADD/DROP COLUMN mevcut kayıtların fiziksel olarak yeniden yazılmasını
- * gerektirdiğinden bu phase'te yalnızca boş tablolarda desteklenir.
- */
+import com.yekdb.query.command.ColumnChange;
+
 public final class AlterTableExecutor {
 
     public ExecuteResult execute(
@@ -39,6 +30,15 @@ public final class AlterTableExecutor {
 
         AlterTableAction action = command.action();
         String tableName = command.tableName();
+
+        if (action instanceof ColumnChange change) {
+            if (change.type() != null && change.literal() != null)
+                tableManager.addColumn(tableName, change.column(), parseColumnType(change.type()), change.literal());
+            else
+                tableManager.changeColumn(tableName, change.column(),
+                        change.type() == null ? null : parseColumnType(change.type()), change.literal());
+            return ExecuteResult.success("Column updated: " + change.column());
+        }
 
         if (action instanceof AddColumnAlterAction value) {
             ColumnTypeDefinition typeDefinition = parseColumnType(value.dataType());

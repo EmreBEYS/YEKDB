@@ -26,18 +26,13 @@ class AlterTableDataPreservationRegressionTest {
     Path tempDirectory;
 
     @Test
-    void shouldRejectAddColumnOnNonEmptyTableAndPreserveRows() {
+    void shouldAddColumnOnNonEmptyTableAndPreserveRows() {
         try (QueryExecutor executor = createExecutor()) {
             prepareDatabase(executor, "alter_add_guard_db");
             executor.execute("CREATE TABLE users (id INT, name STRING)");
             executor.execute("INSERT INTO users (id, name) VALUES (1, 'Emre')");
 
-            QueryExecutionException exception = assertThrows(
-                    QueryExecutionException.class,
-                    () -> executor.execute("ALTER TABLE users ADD COLUMN city STRING")
-            );
-
-            assertTrue(exception.getMessage().contains("empty table"));
+            executor.execute("ALTER TABLE users ADD COLUMN city STRING");
 
             ExecuteResult result = executor.execute("SELECT * FROM users");
             assertEquals(1, result.getRowCount());
@@ -45,18 +40,13 @@ class AlterTableDataPreservationRegressionTest {
     }
 
     @Test
-    void shouldRejectDropColumnOnNonEmptyTableAndPreserveRows() {
+    void shouldDropColumnOnNonEmptyTableAndPreserveRows() {
         try (QueryExecutor executor = createExecutor()) {
             prepareDatabase(executor, "alter_drop_guard_db");
             executor.execute("CREATE TABLE users (id INT, name STRING)");
             executor.execute("INSERT INTO users (id, name) VALUES (1, 'Emre')");
 
-            QueryExecutionException exception = assertThrows(
-                    QueryExecutionException.class,
-                    () -> executor.execute("ALTER TABLE users DROP COLUMN name")
-            );
-
-            assertTrue(exception.getMessage().contains("empty table"));
+            executor.execute("ALTER TABLE users DROP COLUMN name");
 
             ExecuteResult result = executor.execute("SELECT * FROM users");
             assertEquals(1, result.getRowCount());
@@ -109,6 +99,59 @@ class AlterTableDataPreservationRegressionTest {
             ExecuteResult result = executor.execute("SELECT * FROM users");
             assertEquals(1, result.getRowCount());
         }
+    }
+
+    @Test
+    void rewriteDefaultsAndTypesSurviveRestart() {
+        try (var db = createExecutor()) {
+            prepareDatabase(db, "rewrite");
+            db.execute("CREATE TABLE t (id INT, n STRING)");
+            db.execute("INSERT INTO t (id,n) VALUES (1,'42')");
+            db.execute("ALTER TABLE t ADD COLUMN city STRING DEFAULT 'New York'");
+            db.execute("ALTER TABLE t ALTER COLUMN n TYPE INT");
+            db.execute("ALTER TABLE t ALTER COLUMN city SET DEFAULT 'Paris'");
+        }
+        try (var db = createExecutor()) {
+            db.execute("USE DATABASE rewrite");
+            db.execute("INSERT INTO t (id,n) VALUES (2,7)");
+            var rows = db.execute("SELECT * FROM t ORDER BY id").getRows();
+            assertEquals(java.util.List.of(1,42,"New York"), rows.get(0).getValues());
+            assertEquals("Paris", rows.get(1).getValue(2));
+            db.execute("ALTER TABLE t ALTER COLUMN city DROP DEFAULT");
+            assertThrows(QueryExecutionException.class, () -> db.execute("INSERT INTO t (id,n) VALUES (3,9)"));
+            db.execute("ALTER TABLE t DROP COLUMN n");
+            assertEquals(java.util.List.of(1,"New York"), db.execute("SELECT * FROM t ORDER BY id").getRows().get(0).getValues());
+        }
+    }
+
+    @Test
+    void conversionFailurePreservesAllRowsAndOldType() {
+        try (var db = createExecutor()) {
+            prepareDatabase(db, "rollback_db");
+            db.execute("CREATE TABLE t (n STRING)");
+            db.execute("INSERT INTO t (n) VALUES ('42')");
+            db.execute("INSERT INTO t (n) VALUES ('2147483648')");
+            assertThrows(QueryExecutionException.class, () -> db.execute("ALTER TABLE t ALTER COLUMN n TYPE INT"));
+            assertThrows(QueryExecutionException.class, () -> db.execute("ALTER TABLE t ADD COLUMN x INT DEFAULT 'bad'"));
+        }
+        try (var db = createExecutor()) {
+            db.execute("USE DATABASE rollback_db");
+            var rows = db.execute("SELECT * FROM t").getRows();
+            assertEquals(java.util.List.of("42"), rows.get(0).getValues());
+            assertEquals(java.util.List.of("2147483648"), rows.get(1).getValues());
+            db.execute("INSERT INTO t (n) VALUES ('still text')");
+        }
+    }
+
+    @Test
+    void catalogLoadRollsBackInterruptedPublication() throws Exception {
+        var work = tempDirectory.resolve(".schema-rewrite");
+        var backup = java.nio.file.Files.createDirectories(work.resolve("old"));
+        java.nio.file.Files.writeString(backup.resolve("t.data"), "original");
+        java.nio.file.Files.writeString(tempDirectory.resolve("t.data"), "partial");
+        java.nio.file.Files.writeString(work.resolve("pending"), "t.data");
+        new com.yekdb.storage.table.TableManager(tempDirectory).loadCatalog();
+        assertEquals("original", java.nio.file.Files.readString(tempDirectory.resolve("t.data")));
     }
 
     private QueryExecutor createExecutor() {
