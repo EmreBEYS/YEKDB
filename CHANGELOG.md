@@ -2,7 +2,15 @@
 
 All notable changes to YEKDB are documented in this file.
 
-## [Unreleased] - Sprint 01-13
+## [1.0.24] - 2026-12-23
+
+### Stage 4 — SQL and programmability
+
+- Add typed procedure variables, branching, loops, error handling and OUT parameters.
+- Rewrite populated tables offline with literal defaults, checked conversion and rollback.
+- Query JSON fields, containment, key existence, ARRAY overlap and rectangular matrices.
+
+### Sprint 01-13
 
 ### Added
 

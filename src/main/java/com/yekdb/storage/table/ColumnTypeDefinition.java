@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * UUID, DATE, TIME, TIMESTAMP and INTERVAL support.
  *
  * Sprint 00-28 Phase 12:
- * JSON and one-dimensional ARRAY support.
+ * JSON and rectangular ARRAY support.
  *
  * Sprint 00-28 Phase 13:
  * HSTORE support.
@@ -92,9 +92,9 @@ public final class ColumnTypeDefinition {
             if (arrayElementType == null) {
                 throw new InvalidColumnException("ARRAY element type cannot be null.");
             }
-            if (arrayElementType.dataType() == DataType.ARRAY) {
+            if (arrayElementType.isArray() && arrayElementType.arrayElementType().isArray()) {
                 throw new InvalidColumnException(
-                        "Multi-dimensional ARRAY types are not supported in V1."
+                        "ARRAY supports at most two dimensions."
                 );
             }
             if (arrayElementType.dataType() == DataType.JSON

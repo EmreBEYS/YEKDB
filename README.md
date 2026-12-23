@@ -7,10 +7,26 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2179%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--15-blueviolet)
+![Tests](https://img.shields.io/badge/JUnit-2183%20Tests%20Passed-brightgreen)
+![Sprint](https://img.shields.io/badge/Sprint-01--16-blueviolet)
 
-## Sprint 01-15 — Schema evolution
+## Stage 4 — SQL and programmability · v1.0.24
+
+Sprints 01-13 through 01-16 cover the persistent procedure catalog, [procedural language](docs/sprint-01-14-procedural-language.md), structured queries and offline schema migrations.
+
+### Sprint 01-16 — JSON and ARRAY operators
+
+```sql
+CREATE TABLE sample (id INT, doc JSON, tags INT[], grid INT[][]);
+INSERT INTO sample (id,doc,tags,grid) VALUES (1,'{"user":{"name":"Ada"}}','{1,2}','{{1,2},{3,4}}');
+SELECT doc->'user'->>'name' AS label FROM sample WHERE tags && '{2,9}';
+SELECT id FROM sample WHERE doc ? 'user' AND doc @> '{"user":{"name":"Ada"}}';
+SELECT id FROM sample WHERE tags @> '{1}' AND tags <@ '{1,2,3}';
+```
+
+Use `->` for JSON and `->>` for text. The operators `@>`, `<@` and `&&` test containment, reverse containment and ARRAY overlap. Rectangular arrays support up to two dimensions. See [operator semantics and indexing research](docs/STRUCTURED_INDEXES.md).
+
+### Sprint 01-15 — Schema evolution
 
 Populated tables support physical ADD/DROP COLUMN and ALTER COLUMN TYPE. Literal defaults persist across restarts. See the [migration plan and rollback tests](docs/SCHEMA_MIGRATIONS.md) for offline operation, dependencies and recovery.
 
@@ -136,7 +152,7 @@ and compatibility contract before storage or query behavior changes.
 - Pre-mutation validation for mixed referential actions
 - Foreign key metadata persistence and recovery
 - `ALTER TABLE` parsing and execution
-- `ADD COLUMN` / `DROP COLUMN` for empty tables
+- `ADD COLUMN` / `DROP COLUMN` for populated tables
 - `RENAME COLUMN` and `RENAME TO` with data preservation
 - `ALTER COLUMN ... SET/DROP NOT NULL`
 - Named `PRIMARY KEY`, `UNIQUE`, and `FOREIGN KEY` constraints through `ALTER TABLE`
@@ -152,7 +168,7 @@ and compatibility contract before storage or query behavior changes.
 - Boolean types: `BOOLEAN`, `BOOL`
 - Numeric types: `INTEGER`, `FLOAT`, `FLOAT(n)`, `REAL`, `DOUBLE`, `NUMERIC`, `DECIMAL(p,s)`
 - Identifier and temporal types: `UUID`, `DATE`, `TIME`, `TIMESTAMP`, `INTERVAL`
-- Structured types: one-dimensional `ARRAY`, `JSON`, `HSTORE`
+- Structured types: one- and two-dimensional `ARRAY`, `JSON`, `HSTORE`
 - User Defined Type (`UDT`) foundation and registry
 - Centralized extended-type validation for `INSERT` and `UPDATE`
 - Extended type metadata persistence and recovery
@@ -409,7 +425,7 @@ ALTER TABLE users RENAME TO customers;
 
 Current physical-schema limitation:
 
-- `ADD COLUMN` and `DROP COLUMN` require an empty table because physical row rewrite is not implemented yet.
+- `ADD COLUMN` and `DROP COLUMN` use the offline migration procedure described above.
 - `SET NOT NULL` on a non-empty table is conservatively rejected until safe existing-row validation/rewrite support is completed.
 - These operations fail explicitly instead of risking existing record loss.
 - `RENAME COLUMN`, constraint operations, and `RENAME TO` preserve existing row data.
@@ -614,7 +630,7 @@ Implemented identifier and temporal types:
 
 Implemented structured and extensible types:
 
-- one-dimensional `ARRAY`
+- one- and two-dimensional `ARRAY`
 - `JSON`
 - `HSTORE`
 - `UDT(name)` foundation
@@ -682,7 +698,7 @@ Implemented validation includes:
 - `TIMESTAMP` validation
 - textual and ISO interval validation
 - JSON syntax validation
-- one-dimensional ARRAY element validation
+- rectangular ARRAY element validation
 - nested element type checks for arrays
 - VARCHAR / NUMERIC element constraints inside arrays
 - HSTORE key/value syntax validation
@@ -730,9 +746,8 @@ Two integration issues discovered during live testing were fixed before closing 
 Current V1 limitations:
 
 - `INSERT INTO table VALUES (...)` without an explicit column list is not yet supported.
-- multi-dimensional arrays are not yet supported.
+- ARRAY declarations support up to two dimensions.
 - `JSON[]` and `HSTORE[]` are not yet supported.
-- SQL JSON operators are not yet implemented.
 - full `CREATE TYPE / ALTER TYPE / DROP TYPE` SQL DDL is not yet implemented.
 - UDT support is currently an infrastructure / registry foundation.
 
@@ -2675,13 +2690,7 @@ remain source compatible. See `docs/Design/YEKDB_01-10_Row_Level_Locking.md`.
 ### Post-V1 Directions
 
 - Positional `INSERT INTO table VALUES (...)` syntax without an explicit column list
-- Persistent stored procedure metadata and recovery
-- Richer procedural language constructs for stored procedures
 - Full SQL `CREATE TYPE / ALTER TYPE / DROP TYPE` support
-- Multi-dimensional ARRAY support and extended structured-type operators
-- JSON operators and richer structured-type query support
-- Physical row rewrite for `ADD COLUMN` / `DROP COLUMN` on non-empty tables
-- Extended `ALTER COLUMN` operations such as type/default changes
 - Further physical storage and free-space management
 - Persistent index storage / recovery improvements
 - Page-level locking and MVCC

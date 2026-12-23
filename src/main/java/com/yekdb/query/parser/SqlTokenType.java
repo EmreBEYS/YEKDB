@@ -144,6 +144,7 @@ public enum SqlTokenType {
     // COMPARISON OPERATORS
     // ==================================================
 
+    STRUCTURED_OPERATOR,
     EQUALS,
     NOT_EQUALS,
 

@@ -20,6 +20,9 @@ final class TableRewrite {
         Path work = directory.resolve(".schema-rewrite");
         if (!Files.exists(work)) return;
         try {
+            if (Files.isSymbolicLink(work) || Files.isSymbolicLink(work.resolve("old"))
+                    || !Files.isRegularFile(work.resolve("yekdb-v1"), LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("Unrecognized rewrite directory");
             Path pending = work.resolve("pending");
             if (Files.exists(pending)) {
                 for (String name : Files.readAllLines(pending)) {
@@ -36,8 +39,11 @@ final class TableRewrite {
                 Files.delete(pending);
             }
             try (var paths = Files.walk(work)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList())
+                    if (!path.equals(work) && !path.equals(work.resolve("yekdb-v1"))) Files.delete(path);
             }
+            Files.delete(work.resolve("yekdb-v1"));
+            Files.delete(work);
         } catch (IOException e) {
             throw new IllegalStateException("Could not recover schema rewrite", e);
         }
@@ -48,6 +54,7 @@ final class TableRewrite {
         Path directory = schema.getParent();
         recover(directory);
         Path work = Files.createDirectory(directory.resolve(".schema-rewrite"));
+        Files.createFile(work.resolve("yekdb-v1"));
         try {
             Path old = Files.createDirectory(work.resolve("old"));
             List<Path> files = new ArrayList<>();

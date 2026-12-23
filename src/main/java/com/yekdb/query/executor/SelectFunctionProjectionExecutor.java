@@ -167,6 +167,9 @@ final class SelectFunctionProjectionExecutor {
 
         return switch (name) {
             case "LOWER", "UPPER", "TRIM" -> DataType.STRING;
+            case "JSON_GET" -> DataType.JSON;
+            case "JSON_TEXT" -> DataType.TEXT;
+            case "JSON_HAS", "CONTAINS_VALUE", "CONTAINED_BY", "ARRAY_OVERLAP" -> DataType.BOOLEAN;
             case "LENGTH" -> DataType.INT;
             case "ABS" -> inferAbsType(expression, table);
             default -> throw new QueryExecutionException(

@@ -1,8 +1,12 @@
 # YEKDB Progress
 
+## Stage 4 — SQL and programmability (v1.0.24)
+
+Sprints 01-13 and 01-14 bring durable procedures and control flow. Sprint 01-15 adds [offline migrations](docs/SCHEMA_MIGRATIONS.md). Sprint 01-16 adds [JSON and ARRAY queries](docs/STRUCTURED_INDEXES.md). Core regression passed all 2,183 tests.
+
 ## Stage 3 — completed and released (2026-12-15)
 
-Sprint 01-12 and Stage 3 are complete. [PR #16](https://github.com/EmreBEYS/YEKDB/pull/16) merged as 9b917cccc18e1434cb7fcbec5f55e25557f85c21. [v1.0.23](https://github.com/EmreBEYS/YEKDB/releases/tag/v1.0.23) includes JAR, Windows EXE, macOS arm64 DMG and checksums. Core: 2,163 passed, zero failures/errors/skips. Launcher: 14 passed, four platform-dependent skips. All four CI gates and release checksum verification passed. See [closure report](docs/STAGE_03_REPORT.md). Next stage not started.
+Sprint 01-12 and Stage 3 are complete. [PR #16](https://github.com/EmreBEYS/YEKDB/pull/16) merged as 9b917cccc18e1434cb7fcbec5f55e25557f85c21. [v1.0.23](https://github.com/EmreBEYS/YEKDB/releases/tag/v1.0.23) includes JAR, Windows EXE, macOS arm64 DMG and checksums. Core: 2,163 passed, zero failures/errors/skips. Launcher: 14 passed, four platform-dependent skips. All four CI gates and release checksum verification passed. See [closure report](docs/STAGE_03_REPORT.md).
 
 ## Sprint 01-11 — MVCC Row Versions
 
