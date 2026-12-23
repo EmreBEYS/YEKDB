@@ -33,10 +33,14 @@ class ArrayAndJsonTypePhase12Test {
     }
 
     @Test
-    void shouldRejectMultiDimensionalArrayInV1() {
+    void shouldValidateRectangularMatrices() {
+        var column = Column.fromTypeDefinition("matrix", ColumnTypeDefinition.parse("INTEGER[][]"));
+        assertTrue(column.acceptsTypedStringValue("{{1,2},{3,NULL}}"));
+        assertFalse(column.acceptsTypedStringValue("{{1,2},{3}}"));
+        assertFalse(column.acceptsTypedStringValue("{{1,x}}"));
         assertThrows(
                 InvalidColumnException.class,
-                () -> ColumnTypeDefinition.parse("INTEGER[][]")
+                () -> ColumnTypeDefinition.parse("INTEGER[][][]")
         );
     }
 

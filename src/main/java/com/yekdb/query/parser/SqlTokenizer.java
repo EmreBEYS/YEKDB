@@ -664,6 +664,12 @@ public final class SqlTokenizer {
         char current =
                 currentCharacter();
 
+        for (String symbol : List.of("->>", "->", "@>", "<@", "&&", "?")) {
+            if (sql.startsWith(symbol, position)) {
+                position += symbol.length();
+                return new SqlToken(SqlTokenType.STRUCTURED_OPERATOR, symbol);
+            }
+        }
         return switch (current) {
 
             case '=' ->

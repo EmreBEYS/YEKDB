@@ -2666,6 +2666,17 @@ public final class QueryExecutor implements AutoCloseable {
                 && !indexManager.getIndexesForTable(requireCurrentDatabase().getName(), command.tableName()).isEmpty())
             throw new QueryExecutionException("Drop indexes before rewriting table " + command.tableName());
 
+        if (action instanceof com.yekdb.query.command.DropColumnAlterAction
+                || action instanceof com.yekdb.query.command.ColumnChange c && c.type() != null && c.literal() == null) {
+            Database db = requireCurrentDatabase();
+            var reference = java.util.regex.Pattern.compile("(?i)\\b" +
+                    java.util.regex.Pattern.quote(command.tableName()) + "\\b").asPredicate();
+            if (db.getProcedureCatalog().listProcedures().stream().anyMatch(p -> reference.test(p.getBody()))
+                    || db.getViewCatalog().listViews().stream().anyMatch(v -> reference.test(v.getSourceSelect()))
+                    || db.getTriggerCatalog().listTriggers().stream().anyMatch(t ->
+                            t.getTableName().equalsIgnoreCase(command.tableName()) || reference.test(t.getBody())))
+                throw new QueryExecutionException("Review dependent procedures, views or triggers before changing " + command.tableName());
+        }
         acquireWriteLock(command.tableName());
         try {
             requireStatisticsCatalog().remove(command.tableName());
@@ -2708,6 +2719,18 @@ public final class QueryExecutor implements AutoCloseable {
                         .getTable(
                                 command.getTableName()
                         );
+
+        // Triggers and FK validation must observe the same values as row storage.
+        var names = new java.util.ArrayList<>(command.getColumns());
+        var values = new java.util.ArrayList<>(command.getValues());
+        for (var column : table.getColumns()) {
+            if (column.defaultSql() != null && names.stream().noneMatch(column.getName()::equalsIgnoreCase)) {
+                names.add(column.getName());
+                values.add(column.defaultValue());
+            }
+        }
+        if (names.size() != command.getColumns().size())
+            command = new InsertCommand(command.getTableName(), names, values);
 
         triggerExecutionSupport.executeInsertTriggers(
                 database,

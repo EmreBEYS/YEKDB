@@ -5,9 +5,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
- * V1 textual JSON, one-dimensional PostgreSQL-style ARRAY and HSTORE validator.
+ * V1 textual JSON, rectangular PostgreSQL-style ARRAY and HSTORE validator.
  *
  * Values remain UTF-8 strings in the existing row format. The schema still
  * enforces structure and ARRAY element type constraints on INSERT/UPDATE.
@@ -63,6 +65,11 @@ public final class SqlStructuredValueValidator {
 
         List<ArrayElement> elements;
         try {
+            if (elementType.isArray()) {
+                for (String row : matrixRows(value))
+                    if (!isValidArray(row, elementType.arrayElementType())) return false;
+                return true;
+            }
             elements = parseArray(value);
         } catch (IllegalArgumentException exception) {
             return false;
@@ -268,6 +275,49 @@ public final class SqlStructuredValueValidator {
     private record HstorePair(String key, String value, boolean sqlNull) {
     }
 
+    private static List<String> matrixRows(String raw) {
+        String value = raw.trim();
+        if (!value.startsWith("{") || !value.endsWith("}")) throw new IllegalArgumentException("Invalid matrix");
+        List<String> rows = new ArrayList<>();
+        int width = -1, end = value.length() - 1;
+        for (int i = skipWhitespace(value, 1); i < end;) {
+            if (value.charAt(i) != '{') throw new IllegalArgumentException("Expected ARRAY row");
+            int start = i++;
+            boolean quoted = false;
+            for (; i < end; i++) {
+                char c = value.charAt(i);
+                if (quoted && c == '\\') i++;
+                else if (c == '"') quoted = !quoted;
+                else if (!quoted && c == '}') break;
+            }
+            if (i >= end) throw new IllegalArgumentException("Unclosed ARRAY row");
+            String row = value.substring(start, ++i);
+            int size = parseArray(row).size();
+            if (width >= 0 && width != size) throw new IllegalArgumentException("Ragged ARRAY");
+            width = size;
+            rows.add(row);
+            i = skipWhitespace(value, i);
+            if (i == end) break;
+            if (value.charAt(i++) != ',' || (i = skipWhitespace(value, i)) >= end)
+                throw new IllegalArgumentException("Expected another ARRAY row");
+        }
+        return rows;
+    }
+
+    private static List<ArrayElement> members(String raw) {
+        if (!raw.trim().matches("(?s)\\{\\s*\\{.*")) return parseArray(raw);
+        List<ArrayElement> all = new ArrayList<>();
+        for (String row : matrixRows(raw)) all.addAll(parseArray(row));
+        return all;
+    }
+
+    public static boolean arrayMatch(String left, String right, boolean overlap) {
+        var values = new HashSet<>(members(left));
+        values.removeIf(ArrayElement::sqlNull);
+        var requested = members(right);
+        return overlap ? requested.stream().anyMatch(values::contains) : values.containsAll(requested);
+    }
+
     private static List<ArrayElement> parseArray(String rawValue) {
         String value = rawValue.trim();
         if (value.length() < 2 || value.charAt(0) != '{' || value.charAt(value.length() - 1) != '}') {
@@ -306,6 +356,7 @@ public final class SqlStructuredValueValidator {
                 continue;
             }
 
+            if (!quoted && (c == '{' || c == '}')) throw new IllegalArgumentException("Unexpected ARRAY dimension");
             if (c == ',' && !quoted) {
                 result.add(toArrayElement(current.toString(), elementWasQuoted));
                 current.setLength(0);
@@ -337,6 +388,39 @@ public final class SqlStructuredValueValidator {
     private record ArrayElement(String value, boolean sqlNull) {
     }
 
+    private record Json(Object value, String raw) {
+        boolean contains(Json other) {
+            if (value instanceof Map<?,?> map && other.value instanceof Map<?,?> subset)
+                return subset.entrySet().stream().allMatch(entry -> map.get(entry.getKey()) instanceof Json item
+                        && item.contains((Json) entry.getValue()));
+            if (value instanceof List<?> list && other.value instanceof List<?> subset)
+                return subset.stream().allMatch(wanted -> list.stream().anyMatch(item -> ((Json) item).contains((Json) wanted)));
+            return java.util.Objects.equals(value, other.value);
+        }
+    }
+
+    private static Json json(String text) {
+        JsonCursor cursor = new JsonCursor(text);
+        Json result = cursor.readValue();
+        cursor.skipWhitespace();
+        if (!cursor.atEnd()) cursor.fail();
+        return result;
+    }
+
+    public static String jsonField(String text, Object key, boolean asText) {
+        Object root = json(text).value;
+        Json field = null;
+        if (root instanceof Map<?,?> map) field = (Json) map.get(key);
+        if (root instanceof List<?> list && key instanceof Integer i && i >= 0 && i < list.size())
+            field = (Json) list.get(i);
+        if (field == null || asText && field.value == null) return null;
+        return asText && field.value instanceof String str ? str : field.raw;
+    }
+
+    public static boolean jsonContains(String left, String right) {
+        return json(left).contains(json(right));
+    }
+
     private static final class JsonCursor {
         private final String text;
         private int index;
@@ -355,93 +439,87 @@ public final class SqlStructuredValueValidator {
             }
         }
 
-        private void readValue() {
-            skipWhitespace();
-            if (index >= text.length()) {
-                fail();
-            }
+        private int depth;
 
-            char c = text.charAt(index);
-            switch (c) {
+        private Json readValue() {
+            skipWhitespace();
+            if (index >= text.length() || ++depth > 128) fail();
+            int start = index;
+            Object value = switch (text.charAt(index)) {
                 case '{' -> readObject();
                 case '[' -> readArray();
                 case '"' -> readString();
-                case 't' -> readLiteral("true");
-                case 'f' -> readLiteral("false");
-                case 'n' -> readLiteral("null");
-                default -> readNumber();
-            }
+                case 't' -> { readLiteral("true"); yield true; }
+                case 'f' -> { readLiteral("false"); yield false; }
+                case 'n' -> { readLiteral("null"); yield null; }
+                default -> { readNumber(); yield new BigDecimal(text.substring(start, index)).stripTrailingZeros(); }
+            };
+            depth--;
+            return new Json(value, text.substring(start, index));
         }
 
-        private void readObject() {
+        private Map<String, Json> readObject() {
+            Map<String, Json> fields = new LinkedHashMap<>();
             expect('{');
             skipWhitespace();
-            if (peek('}')) {
-                index++;
-                return;
-            }
-
-            while (true) {
-                skipWhitespace();
-                readString();
-                skipWhitespace();
-                expect(':');
-                readValue();
-                skipWhitespace();
-
-                if (peek('}')) {
-                    index++;
-                    return;
+            if (!peek('}')) {
+                while (true) {
+                    String key = readString();
+                    expect(':');
+                    fields.put(key, readValue());
+                    skipWhitespace();
+                    if (peek('}')) break;
+                    expect(',');
                 }
-                expect(',');
             }
+            index++;
+            return fields;
         }
 
-        private void readArray() {
+        private List<Json> readArray() {
+            List<Json> elements = new ArrayList<>();
             expect('[');
             skipWhitespace();
-            if (peek(']')) {
-                index++;
-                return;
-            }
-
-            while (true) {
-                readValue();
-                skipWhitespace();
-                if (peek(']')) {
-                    index++;
-                    return;
+            if (!peek(']')) {
+                while (true) {
+                    elements.add(readValue());
+                    skipWhitespace();
+                    if (peek(']')) break;
+                    expect(',');
                 }
-                expect(',');
             }
+            index++;
+            return elements;
         }
 
-        private void readString() {
+        private String readString() {
             expect('"');
+            StringBuilder result = new StringBuilder();
             while (index < text.length()) {
                 char c = text.charAt(index++);
-                if (c == '"') {
-                    return;
-                }
+                if (c == '"') return result.toString();
+                if (c < 32) fail();
                 if (c == '\\') {
-                    if (index >= text.length()) {
-                        fail();
-                    }
+                    if (atEnd()) fail();
                     char escape = text.charAt(index++);
                     if (escape == 'u') {
+                        int code = 0;
                         for (int i = 0; i < 4; i++) {
-                            if (index >= text.length() || Character.digit(text.charAt(index++), 16) < 0) {
-                                fail();
-                            }
+                            if (atEnd()) fail();
+                            int digit = Character.digit(text.charAt(index++), 16);
+                            if (digit < 0) fail();
+                            code = code * 16 + digit;
                         }
-                    } else if ("\"\\/bfnrt".indexOf(escape) < 0) {
-                        fail();
+                        c = (char) code;
+                    } else {
+                        int pos = "\"\\/bfnrt".indexOf(escape);
+                        if (pos < 0) fail();
+                        c = "\"\\/\b\f\n\r\t".charAt(pos);
                     }
-                } else if (c < 0x20) {
-                    fail();
                 }
+                result.append(c);
             }
-            fail();
+            throw new IllegalArgumentException("Unterminated JSON string");
         }
 
         private void readLiteral(String literal) {

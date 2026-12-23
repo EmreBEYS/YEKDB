@@ -115,9 +115,7 @@ public final class SqlParser {
 
         tokenCursor =
                 new SqlTokenCursor(
-                        tokenizer.tokenize(
-                                sql
-                        )
+                        StructuredOperators.lower(tokenizer.tokenize(sql))
                 );
 
         Statement statement =

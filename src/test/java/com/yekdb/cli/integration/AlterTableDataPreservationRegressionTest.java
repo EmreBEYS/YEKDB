@@ -147,6 +147,7 @@ class AlterTableDataPreservationRegressionTest {
     void catalogLoadRollsBackInterruptedPublication() throws Exception {
         var work = tempDirectory.resolve(".schema-rewrite");
         var backup = java.nio.file.Files.createDirectories(work.resolve("old"));
+        java.nio.file.Files.createFile(work.resolve("yekdb-v1"));
         java.nio.file.Files.writeString(backup.resolve("t.data"), "original");
         java.nio.file.Files.writeString(tempDirectory.resolve("t.data"), "partial");
         java.nio.file.Files.writeString(work.resolve("pending"), "t.data");

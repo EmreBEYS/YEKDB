@@ -38,6 +38,8 @@ public final class BuiltInFunctions {
         registry.register(new LengthFunction());
         registry.register(new TrimFunction());
         registry.register(new AbsFunction());
+        for (var function : com.yekdb.query.function.builtin.StructuredFunction.values())
+            registry.register(function);
     }
 
     /**

@@ -13,7 +13,7 @@ class BuiltInFunctionsTest {
         FunctionRegistry registry =
                 BuiltInFunctions.createDefaultRegistry();
 
-        assertEquals(5, registry.size());
+        assertEquals(11, registry.size());
 
         assertTrue(registry.contains("LOWER"));
         assertTrue(registry.contains("UPPER"));
