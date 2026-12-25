@@ -2745,3 +2745,16 @@ Developing YEKDB from scratch as a long-term database systems engineering projec
 ### Sprint 01-12 delivery
 
 Stage 3 is released as v1.0.23; see [Stage 3 status](docs/STAGE_03_REPORT.md), [snapshot policy](docs/SNAPSHOT_ISOLATION.md) and [isolation matrix](docs/ISOLATION_MATRIX.md).
+
+## yekdb-server
+
+Build with Java 21 and `mvn package`. Run `./yekdb-server --port 7417 --data ./data`
+or `yekdb-server.cmd --port 7417 --data .\data` on Windows. These are the defaults.
+Port 0 selects a free port. Use a dedicated data directory and stop with Ctrl+C.
+Only trusted local clients should connect. The server binds to 127.0.0.1 without authentication.
+
+Each connection selects its own database with `USE DATABASE name`. Commands execute
+serially. An explicit transaction reserves its database until commit, rollback or
+disconnect. Other clients can work on other databases. Up to 128 connections are
+accepted with a five-minute socket read timeout. Shutdown closes connections,
+waits for running statements and rolls back unfinished transactions.

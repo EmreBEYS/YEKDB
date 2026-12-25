@@ -1,0 +1,108 @@
+package com.yekdb.server;
+
+import com.yekdb.database.DatabaseManager;
+import com.yekdb.query.command.*;
+import com.yekdb.query.datasource.StorageQueryDataSource;
+import com.yekdb.query.executor.ExecuteResult;
+import com.yekdb.query.executor.QueryExecutor;
+
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+
+/** One live catalog per database. Socket I/O never runs under the session lock. */
+final class Sessions {
+    private final Path root;
+    private final Map<Path, DatabaseSlot> databases = new HashMap<>();
+
+    Sessions(Path root) {
+        this.root = root;
+    }
+
+    private QueryExecutor executor() {
+        var manager = new DatabaseManager(root);
+        return new QueryExecutor(manager, new StorageQueryDataSource(manager));
+    }
+
+    private final class DatabaseSlot {
+        final QueryExecutor engine = executor();
+        Session owner;
+        int users;
+    }
+
+    final class Session implements AutoCloseable {
+        private final QueryExecutor catalog = executor();
+        private DatabaseSlot selected;
+
+        ExecuteResult execute(String sql) {
+            Command command = catalog.parseCommand(sql);
+            synchronized (Sessions.this) {
+                boolean inTransaction = selected != null && selected.owner == this;
+                if (command instanceof UseDatabaseCommand use) {
+                    if (inTransaction) throw new IllegalStateException("Cannot switch during a transaction");
+                    return select(use);
+                }
+                if (command instanceof DropDatabaseCommand drop &&
+                        databases.containsKey(root.resolve(drop.getDatabaseName()))) {
+                    throw new IllegalStateException("Database is in use");
+                }
+                if (command instanceof CreateDatabaseCommand || command instanceof DropDatabaseCommand) {
+                    if (inTransaction) throw new IllegalStateException("Database DDL during transaction");
+                    return catalog.execute(command);
+                }
+                if (selected == null) throw new IllegalStateException("Select a database first");
+                if (selected.owner != null && !inTransaction) {
+                    throw new IllegalStateException("Database busy");
+                }
+                try {
+                    return selected.engine.execute(command);
+                } finally {
+                    selected.owner = selected.engine.hasActiveTransaction() ? this : null;
+                }
+            }
+        }
+
+        private ExecuteResult select(UseDatabaseCommand use) {
+            Path key = root.resolve(use.getDatabaseName());
+            DatabaseSlot next = databases.get(key);
+            ExecuteResult result = ExecuteResult.success("Database selected");
+            if (next == null) {
+                next = new DatabaseSlot();
+                try {
+                    result = next.engine.execute(use);
+                    if (!result.isSuccess()) return result;
+                    databases.put(key, next);
+                } finally {
+                    if (!databases.containsKey(key)) next.engine.close();
+                }
+            }
+            next.users++;
+            release();
+            selected = next;
+            return result;
+        }
+
+        private void release() {
+            if (selected == null) return;
+            try {
+                if (selected.owner == this) selected.engine.execute("ROLLBACK");
+            } finally {
+                // Never hand an unfinished rollback to another connection.
+                if (selected.owner == this && !selected.engine.hasActiveTransaction()) selected.owner = null;
+                if (--selected.users == 0) {
+                    databases.values().remove(selected);
+                    selected.engine.close();
+                }
+                selected = null;
+            }
+        }
+
+        @Override public void close() {
+            synchronized (Sessions.this) {
+                try (catalog) {
+                    release();
+                }
+            }
+        }
+    }
+}
