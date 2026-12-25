@@ -569,6 +569,14 @@ public final class QueryExecutor implements AutoCloseable {
     public ExecuteResult execute(
             String sql
     ) {
+        return execute(parseCommand(sql));
+    }
+
+    public boolean hasActiveTransaction() {
+        return transactionManager.hasActiveTransaction();
+    }
+
+    public Command parseCommand(String sql) {
 
         if (sql == null
                 || sql.isBlank()) {
@@ -653,23 +661,14 @@ public final class QueryExecutor implements AutoCloseable {
                 );
             }
 
-            return execute(
-                    command
-            );
+            return command;
         }
 
         /*
          * Management komutları mevcut
          * ManagementCommandParser üzerinden yürütülür.
          */
-        Command command =
-                parseSqlCommand(
-                        normalizedSql
-                );
-
-        return execute(
-                command
-        );
+        return parseSqlCommand(normalizedSql);
     }
 
     /**
