@@ -2758,3 +2758,5 @@ serially. An explicit transaction reserves its database until commit, rollback o
 disconnect. Other clients can work on other databases. Up to 128 connections are
 accepted with a five-minute socket read timeout. Shutdown closes connections,
 waits for running statements and rolls back unfinished transactions.
+
+See [wire protocol v1 and Java client examples](docs/WIRE_PROTOCOL.md).
