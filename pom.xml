@@ -38,6 +38,19 @@
                         </manifest>
                     </archive>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>client-library</id>
+                        <goals><goal>jar</goal></goals>
+                        <configuration combine.self="override">
+                            <classifier>client</classifier>
+                            <includes>
+                                <include>com/yekdb/client/**</include>
+                                <include>com/yekdb/wire/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

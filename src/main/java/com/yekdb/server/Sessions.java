@@ -12,6 +12,10 @@ import java.util.Map;
 
 /** One live catalog per database. Socket I/O never runs under the session lock. */
 final class Sessions {
+    static final class Busy extends IllegalStateException {
+        Busy() { super("Database busy"); }
+    }
+
     private final Path root;
     private final Map<Path, DatabaseSlot> databases = new HashMap<>();
 
@@ -52,7 +56,7 @@ final class Sessions {
                 }
                 if (selected == null) throw new IllegalStateException("Select a database first");
                 if (selected.owner != null && !inTransaction) {
-                    throw new IllegalStateException("Database busy");
+                    throw new Busy();
                 }
                 try {
                     return selected.engine.execute(command);
