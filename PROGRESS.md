@@ -1,5 +1,10 @@
 # YEKDB Progress
 
+## Stage 5 — Client-server and security (v1.0.25)
+
+Sprints 01-17 through 01-20 add TCP sessions, the wire client, JDBC and server access controls.
+See [deployment and limitations](docs/Releases/YEKDB_1.0.25_Release_Notes.md).
+
 ## Stage 4 — SQL and programmability (v1.0.24)
 
 Sprints 01-13 and 01-14 bring durable procedures and control flow. Sprint 01-15 adds [offline migrations](docs/SCHEMA_MIGRATIONS.md). Sprint 01-16 adds [JSON and ARRAY queries](docs/STRUCTURED_INDEXES.md). Core regression passed all 2,183 tests.

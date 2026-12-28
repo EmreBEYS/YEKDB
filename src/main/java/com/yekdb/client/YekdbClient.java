@@ -32,6 +32,10 @@ public final class YekdbClient implements AutoCloseable {
     private boolean reading;
 
     public YekdbClient(String host, int port) throws IOException {
+        this(host, port, null, null);
+    }
+
+    public YekdbClient(String host, int port, String user, String password) throws IOException {
         try {
             socket.connect(new InetSocketAddress(host, port), 5000);
             socket.setSoTimeout(300_000);
@@ -40,7 +44,18 @@ public final class YekdbClient implements AutoCloseable {
             out.writeInt(MAGIC);
             out.writeShort(VERSION);
             out.flush();
-            if (tag() != READY || in.readUnsignedShort() != VERSION) {
+            int response = tag();
+            if (response == AUTH) {
+                if (user == null || password == null) throw new ServerError(AUTH_FAILED, "Credentials required");
+                out.writeByte(AUTH);
+                Wire.write(out, user);
+                Wire.write(out, password);
+                out.flush();
+                response = tag();
+            } else if (user != null || password != null) {
+                throw new IOException("Server did not request authentication");
+            }
+            if (response != READY || in.readUnsignedShort() != VERSION) {
                 throw new IOException("Incompatible YEKDB server");
             }
         } catch (IOException | RuntimeException e) {

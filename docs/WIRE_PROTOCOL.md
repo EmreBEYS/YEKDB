@@ -1,7 +1,7 @@
 # YEKDB wire protocol v1
 
 Use a TCP connection to 127.0.0.1 (default port 7417). This version assumes trusted
-local peers. There is no TLS or login. Send one SQL request at a time. EOF ends
+local peers. Login is mandatory since 1.0.25. There is no TLS. Upgrade both peers together. Send one SQL request at a time. EOF ends
 the session and rolls back an open transaction.
 
 All numbers use network byte order. Tags are one byte, versions are unsigned
@@ -12,6 +12,8 @@ may have length -1, indicating SQL NULL. Length zero represents empty text.
 | Direction | Message | Fields in order |
 |---|---|---|
 | Client | Handshake | ASCII YEKD followed by version 1 (hex 59 45 4B 44 00 01) |
+| Server | 7 AUTH | no fields |
+| Client | 7 AUTH | username string, password string |
 | Server | 1 READY | version 1 |
 | Client | 2 QUERY | SQL string, including any embedded newlines |
 | Server | 3 META | column count (0–65535), then name and SQL type strings per column |
@@ -31,6 +33,8 @@ data or transport failure and check the transaction outcome before retrying writ
 | 1002 | Invalid opcode, length or encoding | Closed |
 | 2001 | SQL, selection or execution error | Reusable |
 | 2002 | Another connection owns the database transaction | Reusable |
+| 2800 | Authentication failed | Closed |
+| 4250 | Permission denied | Reusable |
 
 ## Java 21 client
 
@@ -39,7 +43,7 @@ application classpath. The client has no third-party dependencies. With a new
 data directory, run the following once inside a method that throws IOException.
 
 ```java
-try (var db = new com.yekdb.client.YekdbClient("127.0.0.1", 7417)) {
+try (var db = new com.yekdb.client.YekdbClient("127.0.0.1", 7417, "admin", System.getenv("YEKDB_ADMIN_PASSWORD"))) {
     db.execute("CREATE DATABASE demo");
     db.execute("USE DATABASE demo");
     db.execute("CREATE TABLE items (id INT, label STRING)");

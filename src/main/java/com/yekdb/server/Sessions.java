@@ -19,7 +19,10 @@ final class Sessions {
     private final Path root;
     private final Map<Path, DatabaseSlot> databases = new HashMap<>();
 
-    Sessions(Path root) {
+    private final AccessCatalog access;
+
+    Sessions(Path root, String password) throws java.io.IOException {
+        access = new AccessCatalog(root, password);
         this.root = root;
     }
 
@@ -37,10 +40,21 @@ final class Sessions {
     final class Session implements AutoCloseable {
         private final QueryExecutor catalog = executor();
         private DatabaseSlot selected;
+        private String actor;
+        private String database;
+
+        boolean login(String user, String password) {
+            if (actor != null || !access.authenticate(user, password)) return false;
+            actor = user;
+            return true;
+        }
 
         ExecuteResult execute(String sql) {
-            Command command = catalog.parseCommand(sql);
             synchronized (Sessions.this) {
+                if (actor == null) throw new AccessCatalog.Denied();
+                if (access.manage(actor, sql)) return ExecuteResult.success("Access catalog updated");
+                Command command = catalog.parseCommand(sql);
+                access.check(actor, database, command);
                 boolean inTransaction = selected != null && selected.owner == this;
                 if (command instanceof UseDatabaseCommand use) {
                     if (inTransaction) throw new IllegalStateException("Cannot switch during a transaction");
@@ -83,6 +97,7 @@ final class Sessions {
             next.users++;
             release();
             selected = next;
+            database = use.getDatabaseName();
             return result;
         }
 

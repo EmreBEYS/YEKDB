@@ -22,7 +22,8 @@ public final class YekdbDriver implements Driver {
             if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getQuery() != null
                     || uri.getFragment() != null || !uri.getPath().matches("/?([A-Za-z_][A-Za-z_0-9]*)?"))
                 throw new SQLException("Invalid YEKDB URL", "08001");
-            var client = new YekdbClient(uri.getHost(), uri.getPort() < 0 ? 7417 : uri.getPort());
+            var client = new YekdbClient(uri.getHost(), uri.getPort() < 0 ? 7417 : uri.getPort(),
+                    info == null ? null : info.getProperty("user"), info == null ? null : info.getProperty("password"));
             try {
                 if (uri.getPath().length() > 1) client.execute("USE DATABASE " + uri.getPath().substring(1));
                 return new Jdbc.Session(client).handle;
@@ -30,12 +31,14 @@ public final class YekdbDriver implements Driver {
                 client.close();
                 throw e;
             }
+        } catch (YekdbClient.ServerError e) {
+            throw new SQLException(e.getMessage(), e.code() == 2800 ? "28000" : "08004", e.code(), e);
         } catch (IOException | IllegalArgumentException e) {
             throw new SQLException("Cannot connect to YEKDB", "08001", e);
         }
     }
 
-    public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) { return new DriverPropertyInfo[0]; }
+    public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) { return new DriverPropertyInfo[]{new DriverPropertyInfo("user", null), new DriverPropertyInfo("password", null)}; }
     public int getMajorVersion() { return 1; }
     public int getMinorVersion() { return 0; }
     public boolean jdbcCompliant() { return false; }

@@ -2,6 +2,12 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [1.0.25] - 2026-12-28
+
+Stage 5 adds a loopback server, Java wire client, JDBC driver, mandatory authentication,
+persistent users and roles, and database and table grants. Update clients before switching servers.
+See [upgrade instructions](docs/Releases/YEKDB_1.0.25_Release_Notes.md).
+
 ## [1.0.24] - 2026-12-23
 
 ### Stage 4 — SQL and programmability

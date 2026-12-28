@@ -7,8 +7,13 @@
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
 ![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Tests](https://img.shields.io/badge/JUnit-2183%20Tests%20Passed-brightgreen)
-![Sprint](https://img.shields.io/badge/Sprint-01--16-blueviolet)
+![Sprint](https://img.shields.io/badge/Sprint-01--20-blueviolet)
+
+## Stage 5 — Client-server and security · v1.0.25
+
+Use the [authenticated TCP server](#yekdb-server) with the [Java client](docs/WIRE_PROTOCOL.md)
+or [JDBC driver](yekdb-jdbc/README.md). See the [access control guide](docs/Releases/YEKDB_1.0.25_Release_Notes.md)
+before upgrading.
 
 ## Stage 4 — SQL and programmability · v1.0.24
 
@@ -2751,7 +2756,7 @@ Stage 3 is released as v1.0.23; see [Stage 3 status](docs/STAGE_03_REPORT.md), [
 Build with Java 21 and `mvn package`. Run `./yekdb-server --port 7417 --data ./data`
 or `yekdb-server.cmd --port 7417 --data .\data` on Windows. These are the defaults.
 Port 0 selects a free port. Use a dedicated data directory and stop with Ctrl+C.
-Only trusted local clients should connect. The server binds to 127.0.0.1 without authentication.
+Only trusted local clients should connect. The server requires authentication on 127.0.0.1. Set YEKDB_ADMIN_PASSWORD for the first startup. Traffic is unencrypted.
 
 Each connection selects its own database with `USE DATABASE name`. Commands execute
 serially. An explicit transaction reserves its database until commit, rollback or
