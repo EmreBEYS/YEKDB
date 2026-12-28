@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-1.0.25}"
+VERSION="${1:-2.0.0}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPOSITORY_ROOT="$(cd "$PROJECT_ROOT/.." && pwd)"
 DIST_DIR="$PROJECT_ROOT/dist"

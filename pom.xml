@@ -8,7 +8,7 @@
 
     <groupId>com.yekdb</groupId>
     <artifactId>yekdb</artifactId>
-    <version>1.0.25</version>
+    <version>2.0.0</version>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -44,16 +44,44 @@
                         <goals><goal>jar</goal></goals>
                         <configuration combine.self="override">
                             <classifier>client</classifier>
+                            <archive><manifest><mainClass>com.yekdb.client.ClientMain</mainClass></manifest></archive>
                             <includes>
                                 <include>com/yekdb/client/**</include>
                                 <include>com/yekdb/wire/**</include>
                             </includes>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>standalone-server</id>
+                        <goals><goal>jar</goal></goals>
+                        <configuration combine.self="override">
+                            <classifier>server</classifier>
+                            <archive><manifest><mainClass>com.yekdb.server.YekdbServer</mainClass></manifest></archive>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>release-names</id>
+                        <phase>package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <copy file="${project.build.directory}/yekdb-${project.version}-server.jar"
+                                      tofile="${project.build.directory}/yekdb-server-${project.version}.jar"/>
+                                <copy file="${project.build.directory}/yekdb-${project.version}-client.jar"
+                                      tofile="${project.build.directory}/yekdb-client-${project.version}.jar"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>

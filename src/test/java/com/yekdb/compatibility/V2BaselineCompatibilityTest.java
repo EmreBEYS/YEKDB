@@ -25,7 +25,7 @@ class V2BaselineCompatibilityTest {
 
     @Test
     void shouldExposeThePostV1DevelopmentVersion() {
-        assertEquals("1.0.25", VersionCommand.VERSION);
+        assertEquals("2.0.0", VersionCommand.VERSION);
     }
 
     @Test

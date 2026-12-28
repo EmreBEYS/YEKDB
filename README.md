@@ -1,5 +1,11 @@
-# YEKDB
+# YEKDB 2.0.0
 ### Yet Another Embedded Key Database
+
+Build with Java 21. Run `mvn clean install` and `mvn -f yekdb-jdbc/pom.xml clean verify`, then `java demo/PackageSmoke.java` to exercise the executable server, CLI and JDBC driver together.
+
+[Quick start and upgrade](docs/Releases/YEKDB_2.0.0_Release_Notes.md) · [Technical report](docs/V2_REPORT.md) · [JDBC demo](demo/JdbcDemo.java)
+
+The server requires credentials and runs on loopback without TLS. [Local benchmarks](docs/Benchmarks/V2.md) recorded higher SQL latency than V1, particularly for bulk inserts.
 
 ### Sprint 01-23 · Benchmarks
 
@@ -18,8 +24,8 @@ Admin example after USE DATABASE demo — `BACKUP DATABASE demo TO 'nightly'`. R
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Maven](https://img.shields.io/badge/Maven-3.x-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-green)
-![Status](https://img.shields.io/badge/Status-V2%20Preparation-blue)
-![Sprint](https://img.shields.io/badge/Sprint-01--20-blueviolet)
+![Status](https://img.shields.io/badge/Status-V2%20Release-blue)
+![Sprint](https://img.shields.io/badge/Sprint-01--24-blueviolet)
 
 ## Stage 5 — Client-server and security · v1.0.25
 
