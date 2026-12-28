@@ -1,5 +1,9 @@
 # YEKDB Progress
 
+## Stage 6 — Operations and V2 integration (2.0.0)
+
+[Verification, packaging and known limitations](docs/V2_REPORT.md) cover 01-21 through 01-24.
+
 ## Stage 5 — Client-server and security (v1.0.25)
 
 Sprints 01-17 through 01-20 add TCP sessions, the wire client, JDBC and server access controls.

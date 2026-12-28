@@ -6,7 +6,7 @@
 
     <groupId>com.yekdb</groupId>
     <artifactId>yekdb-launcher</artifactId>
-    <version>1.0.25</version>
+    <version>2.0.0</version>
     <name>YEKDB Launcher</name>
 
     <properties>

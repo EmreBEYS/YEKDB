@@ -39,7 +39,7 @@ public final class YekdbDriver implements Driver {
     }
 
     public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) { return new DriverPropertyInfo[]{new DriverPropertyInfo("user", null), new DriverPropertyInfo("password", null)}; }
-    public int getMajorVersion() { return 1; }
+    public int getMajorVersion() { return 2; }
     public int getMinorVersion() { return 0; }
     public boolean jdbcCompliant() { return false; }
     public Logger getParentLogger() { return Logger.getLogger("com.yekdb.jdbc"); }

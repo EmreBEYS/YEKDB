@@ -2,6 +2,11 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [2.0.0] - 2026-12-28
+
+Physical backup and restore, runtime diagnostics, benchmark gates, runnable client
+and server artifacts. See [upgrade notes and performance limits](docs/Releases/YEKDB_2.0.0_Release_Notes.md).
+
 ## [1.0.25] - 2026-12-28
 
 Stage 5 adds a loopback server, Java wire client, JDBC driver, mandatory authentication,
