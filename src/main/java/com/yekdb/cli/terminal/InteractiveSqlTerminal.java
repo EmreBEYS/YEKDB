@@ -319,6 +319,10 @@ public final class InteractiveSqlTerminal {
                             command
                     );
 
+            case BUFFERS -> output.println(com.yekdb.storage.buffer.BufferPoolManager.processStats().toString());
+            case LOCKS -> output.println(com.yekdb.concurrency.LockManagerRegistry.global().snapshot().resources().toString());
+            case DEADLOCKS -> output.println(com.yekdb.concurrency.LockManagerRegistry.global().snapshot().recentDeadlocks().toString());
+
             case HISTORY ->
                     handleHistory(
                             command
@@ -423,6 +427,7 @@ public final class InteractiveSqlTerminal {
         output.println("\\help, \\h             Show this help");
         output.println("\\q, \\quit             Quit terminal");
         output.println("\\clear                 Clear terminal");
+        output.println("\\buffers, \\locks, \\deadlocks    Inspect this JVM");
         output.println("\\history               Show command history");
         output.println("\\history clear         Clear command history");
         output.println("\\tables                List tables");

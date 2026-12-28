@@ -1,6 +1,10 @@
 # YEKDB
 ### Yet Another Embedded Key Database
 
+### Sprint 01-22 · Operations
+
+Run `SHOW HEALTH`, `SHOW SESSIONS` or `SHOW SLOW QUERIES` as admin. Local terminal commands include `\buffers`, `\locks` and `\deadlocks`. [Report fields and scope](docs/Design/01-22-operations.md).
+
 ### Sprint 01-21 · Physical backup
 
 Admin example after USE DATABASE demo — `BACKUP DATABASE demo TO 'nightly'`. Restore to an absent database with `RESTORE DATABASE demo FROM 'nightly'`. [Safety and limitations](docs/Design/01-21-backup.md).

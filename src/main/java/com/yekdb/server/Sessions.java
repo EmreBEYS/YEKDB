@@ -20,6 +20,9 @@ final class Sessions {
     private final Map<Path, DatabaseSlot> databases = new HashMap<>();
 
     private final AccessCatalog access;
+    private final Map<Long, Session> clients = new java.util.LinkedHashMap<>();
+    private final Operations operations = new Operations(Long.getLong("yekdb.slow.ms", 250L));
+    private long nextId;
 
     Sessions(Path root, String password) throws java.io.IOException {
         access = new AccessCatalog(root, password);
@@ -41,44 +44,71 @@ final class Sessions {
         private final QueryExecutor catalog = executor();
         private DatabaseSlot selected;
         private String actor;
+        private long id;
         private String database;
 
         boolean login(String user, String password) {
             if (actor != null || !access.authenticate(user, password)) return false;
-            actor = user;
+            synchronized (Sessions.this) {
+                actor = user;
+                id = ++nextId;
+                clients.put(id, this);
+            }
             return true;
         }
 
         ExecuteResult execute(String sql) {
             synchronized (Sessions.this) {
                 if (actor == null) throw new AccessCatalog.Denied();
-                if (access.manage(actor, sql)) return ExecuteResult.success("Access catalog updated");
-                var backup = PhysicalBackup.parse(sql);
-                if (backup != null) return backup(backup);
-                Command command = catalog.parseCommand(sql);
-                access.check(actor, database, command);
-                boolean inTransaction = selected != null && selected.owner == this;
-                if (command instanceof UseDatabaseCommand use) {
-                    if (inTransaction) throw new IllegalStateException("Cannot switch during a transaction");
-                    return select(use);
+                String report = Operations.command(sql);
+                if (report != null) {
+                    if (!actor.equals("admin")) throw new AccessCatalog.Denied();
+                    return operations.show(report, clients.values().stream().map(Session::snapshot).toList(),
+                            database == null ? null : root.resolve(database));
                 }
-                if (command instanceof DropDatabaseCommand drop &&
-                        databases.containsKey(root.resolve(drop.getDatabaseName()))) {
-                    throw new IllegalStateException("Database is in use");
-                }
-                if (command instanceof CreateDatabaseCommand || command instanceof DropDatabaseCommand) {
-                    if (inTransaction) throw new IllegalStateException("Database DDL during transaction");
-                    return catalog.execute(command);
-                }
-                if (selected == null) throw new IllegalStateException("Select a database first");
-                if (selected.owner != null && !inTransaction) {
-                    throw new Busy();
-                }
+                long start = System.nanoTime();
+                boolean success = false;
                 try {
-                    return selected.engine.execute(command);
+                    var result = run(sql);
+                    success = result.isSuccess();
+                    return result;
                 } finally {
-                    selected.owner = selected.engine.hasActiveTransaction() ? this : null;
+                    operations.record(id, sql, System.nanoTime() - start, success);
                 }
+            }
+        }
+
+        private Operations.Client snapshot() {
+            return new Operations.Client(id, actor, database, selected != null && selected.owner == this);
+        }
+
+        private ExecuteResult run(String sql) {
+            if (access.manage(actor, sql)) return ExecuteResult.success("Access catalog updated");
+            var backup = PhysicalBackup.parse(sql);
+            if (backup != null) return backup(backup);
+            Command command = catalog.parseCommand(sql);
+            access.check(actor, database, command);
+            boolean inTransaction = selected != null && selected.owner == this;
+            if (command instanceof UseDatabaseCommand use) {
+                if (inTransaction) throw new IllegalStateException("Cannot switch during a transaction");
+                return select(use);
+            }
+            if (command instanceof DropDatabaseCommand drop &&
+                    databases.containsKey(root.resolve(drop.getDatabaseName()))) {
+                throw new IllegalStateException("Database is in use");
+            }
+            if (command instanceof CreateDatabaseCommand || command instanceof DropDatabaseCommand) {
+                if (inTransaction) throw new IllegalStateException("Database DDL during transaction");
+                return catalog.execute(command);
+            }
+            if (selected == null) throw new IllegalStateException("Select a database first");
+            if (selected.owner != null && !inTransaction) {
+                throw new Busy();
+            }
+            try {
+                return selected.engine.execute(command);
+            } finally {
+                selected.owner = selected.engine.hasActiveTransaction() ? this : null;
             }
         }
 
@@ -138,6 +168,7 @@ final class Sessions {
 
         @Override public void close() {
             synchronized (Sessions.this) {
+                clients.remove(id);
                 try (catalog) {
                     release();
                 }
