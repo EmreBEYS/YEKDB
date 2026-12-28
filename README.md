@@ -1,6 +1,10 @@
 # YEKDB
 ### Yet Another Embedded Key Database
 
+### Sprint 01-21 · Physical backup
+
+Admin example after USE DATABASE demo — `BACKUP DATABASE demo TO 'nightly'`. Restore to an absent database with `RESTORE DATABASE demo FROM 'nightly'`. [Safety and limitations](docs/Design/01-21-backup.md).
+
 > A relational database management system written from scratch in Java, built sprint by sprint to explore real DBMS internals.
 
 ![Java](https://img.shields.io/badge/Java-21-orange)

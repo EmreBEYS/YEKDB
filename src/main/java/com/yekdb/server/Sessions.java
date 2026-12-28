@@ -53,6 +53,8 @@ final class Sessions {
             synchronized (Sessions.this) {
                 if (actor == null) throw new AccessCatalog.Denied();
                 if (access.manage(actor, sql)) return ExecuteResult.success("Access catalog updated");
+                var backup = PhysicalBackup.parse(sql);
+                if (backup != null) return backup(backup);
                 Command command = catalog.parseCommand(sql);
                 access.check(actor, database, command);
                 boolean inTransaction = selected != null && selected.owner == this;
@@ -77,6 +79,24 @@ final class Sessions {
                 } finally {
                     selected.owner = selected.engine.hasActiveTransaction() ? this : null;
                 }
+            }
+        }
+
+        private ExecuteResult backup(PhysicalBackup.Request request) {
+            if (!actor.equals("admin")) throw new AccessCatalog.Denied();
+            DatabaseSlot slot = databases.get(root.resolve(request.database()));
+            if ((selected != null && selected.owner == this) || (slot != null && slot.owner != null))
+                throw new Busy();
+            if (!request.restore()) {
+                if (slot == null || selected != slot) throw new IllegalStateException("Select the source database");
+                ExecuteResult checkpoint = slot.engine.execute("CHECKPOINT");
+                if (!checkpoint.isSuccess()) return checkpoint;
+            } else if (slot != null) throw new Busy();
+            try {
+                PhysicalBackup.run(root, request);
+                return ExecuteResult.success(request.restore() ? "Database restored" : "Backup verified");
+            } catch (java.io.IOException e) {
+                return ExecuteResult.failure(e.getMessage());
             }
         }
 
