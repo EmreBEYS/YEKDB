@@ -1,6 +1,10 @@
 # YEKDB
 ### Yet Another Embedded Key Database
 
+### Sprint 01-23 · Benchmarks
+
+[Reproduce the V1 and V2 comparison](benchmarks/v2/README.md) or inspect [measured latency, crash recovery and regression limits](docs/Benchmarks/V2.md).
+
 ### Sprint 01-22 · Operations
 
 Run `SHOW HEALTH`, `SHOW SESSIONS` or `SHOW SLOW QUERIES` as admin. Local terminal commands include `\buffers`, `\locks` and `\deadlocks`. [Report fields and scope](docs/Design/01-22-operations.md).
