@@ -16,6 +16,12 @@ final class Transport {
             error(out, BAD_VERSION, "Expected YEKD version 1");
             return;
         }
+        out.writeByte(AUTH);
+        out.flush();
+        if (in.readUnsignedByte() != AUTH || !session.login(Wire.read(in, false), Wire.read(in, false))) {
+            error(out, AUTH_FAILED, "Authentication failed");
+            return;
+        }
         out.writeByte(READY);
         out.writeShort(VERSION);
         out.flush();
@@ -33,6 +39,9 @@ final class Transport {
             ExecuteResult result;
             try {
                 result = session.execute(sql);
+            } catch (AccessCatalog.Denied e) {
+                error(out, DENIED, e.getMessage());
+                continue;
             } catch (Sessions.Busy e) {
                 error(out, BUSY, e.getMessage());
                 continue;

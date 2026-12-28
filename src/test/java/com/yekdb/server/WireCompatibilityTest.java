@@ -14,12 +14,18 @@ class WireCompatibilityTest {
     @TempDir Path data;
 
     @Test void rawV1Conversation() throws Exception {
-        try (var server = new YekdbServer(0, data);
+        try (var server = new YekdbServer(0, data, "test-password");
              var socket = new Socket("127.0.0.1", server.port())) {
             socket.setSoTimeout(5000);
             var in = new DataInputStream(socket.getInputStream());
             var out = new DataOutputStream(socket.getOutputStream());
             out.write(new byte[]{89,69,75,68,0,1});
+            assertEquals(7, in.readUnsignedByte());
+            out.writeByte(7);
+            out.writeInt(5);
+            out.writeBytes("admin");
+            out.writeInt(13);
+            out.writeBytes("test-password");
             assertArrayEquals(new byte[]{1,0,1}, in.readNBytes(3));
             out.writeByte(2);
             out.writeInt(18);
@@ -39,7 +45,7 @@ class WireCompatibilityTest {
     }
 
     @Test void incompatibleVersion() throws Exception {
-        try (var server = new YekdbServer(0, data);
+        try (var server = new YekdbServer(0, data, "test-password");
              var socket = new Socket("127.0.0.1", server.port())) {
             socket.setSoTimeout(5000);
             socket.getOutputStream().write(new byte[]{89,69,75,68,0,2});
@@ -52,8 +58,8 @@ class WireCompatibilityTest {
     }
 
     @Test void metadataUnicodeNullAndBatches() throws Exception {
-        try (var server = new YekdbServer(0, data);
-             var client = new YekdbClient("127.0.0.1", server.port())) {
+        try (var server = new YekdbServer(0, data, "test-password");
+             var client = new YekdbClient("127.0.0.1", server.port(), "admin", "test-password")) {
             client.execute("CREATE DATABASE demo");
             client.execute("USE DATABASE demo");
             client.execute("CREATE TABLE items (id INT, label STRING)");

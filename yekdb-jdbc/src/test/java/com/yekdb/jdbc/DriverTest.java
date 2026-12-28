@@ -9,13 +9,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DriverTest {
     @Test void roundTrip(@TempDir Path data) throws Exception {
-        try (var server = new YekdbServer(0, data)) {
+        try (var server = new YekdbServer(0, data, "test-password")) {
             String url = "jdbc:yekdb://127.0.0.1:" + server.port();
-            try (var init = DriverManager.getConnection(url)) {
+            assertEquals("28000", assertThrows(SQLException.class,
+                    () -> DriverManager.getConnection(url, "admin", "incorrect")).getSQLState());
+            try (var init = DriverManager.getConnection(url, "admin", "test-password")) {
                 init.createStatement().execute("CREATE DATABASE demo");
             }
-            try (var c = DriverManager.getConnection(url + "/demo"); var s = c.createStatement()) {
+            try (var c = DriverManager.getConnection(url + "/demo", "admin", "test-password"); var s = c.createStatement()) {
                 s.execute("CREATE TABLE items (id INT, label STRING)");
+                s.execute("CREATE USER reader IDENTIFIED BY 'read-only'");
+                s.execute("GRANT CONNECT ON DATABASE demo TO reader");
+                try (var reader = DriverManager.getConnection(url + "/demo", "reader", "read-only")) {
+                    assertEquals("42501", assertThrows(SQLException.class,
+                            () -> reader.createStatement().executeQuery("SELECT * FROM items")).getSQLState());
+                }
                 c.setAutoCommit(false);
                 var p = c.prepareStatement("INSERT INTO items (id, label) VALUES (?, ?)");
                 assertThrows(SQLException.class, p::executeUpdate);

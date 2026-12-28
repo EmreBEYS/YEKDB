@@ -17,7 +17,7 @@ class ServerTest {
         final YekdbClient client;
 
         Peer(YekdbServer server) throws IOException {
-            client = new YekdbClient("127.0.0.1", server.port());
+            client = new YekdbClient("127.0.0.1", server.port(), "admin", "test-password");
         }
 
         String sql(String sql) throws IOException { return client.execute(sql).rows().toString(); }
@@ -28,7 +28,7 @@ class ServerTest {
     }
 
     @Test void disconnectRollsBackWhileAnotherConnectionStaysOpen() throws Exception {
-        try (var server = new YekdbServer(0, data); var reader = new Peer(server)) {
+        try (var server = new YekdbServer(0, data, "test-password"); var reader = new Peer(server)) {
             reader.sql("CREATE DATABASE shared");
             reader.sql("USE DATABASE shared");
             reader.sql("CREATE TABLE items (id INT)");
@@ -51,7 +51,7 @@ class ServerTest {
     }
 
     @Test void transactionsBelongToConnections() throws Exception {
-        try (var server = new YekdbServer(0, data);
+        try (var server = new YekdbServer(0, data, "test-password");
              var a = new Peer(server); var b = new Peer(server)) {
             a.sql("CREATE DATABASE firstdb");
             a.sql("USE DATABASE firstdb");
@@ -73,7 +73,7 @@ class ServerTest {
             a.sql("INSERT INTO items (id) VALUES (12345)");
             server.close();
         }
-        try (var server = new YekdbServer(0, data); var c = new Peer(server)) {
+        try (var server = new YekdbServer(0, data, "test-password"); var c = new Peer(server)) {
             c.sql("USE DATABASE firstdb");
             String rows = c.sql("SELECT * FROM items");
             assertTrue(rows.contains("98765"));

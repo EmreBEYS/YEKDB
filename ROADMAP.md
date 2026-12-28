@@ -10,6 +10,7 @@
 | Snapshot Isolation, 01-12 | Complete; test and benchmark evidence recorded |
 | Stage 3 — Transaction & Concurrency Control | Complete; [v1.0.23 published](https://github.com/EmreBEYS/YEKDB/releases/tag/v1.0.23), JAR/EXE/DMG and checksums verified |
 | Stage 4 — SQL and programmability, 01-13 through 01-16 | Complete in v1.0.24 |
+| Stage 5 — Client-server and security, 01-17 through 01-20 | Complete in v1.0.25 |
 
 Scope and known limits: MVCC activation is per database; historical reads use visibility scans; vacuum conservatively retains history while snapshots are active. Finer vacuum horizons, historical B+ tree access, journal compaction and cross-process concurrency remain follow-up work. Snapshot Isolation permits write skew.
 

@@ -17,7 +17,11 @@ public final class YekdbServer implements AutoCloseable {
     private final Thread acceptor;
 
     public YekdbServer(int port, Path data) throws IOException {
-        sessions = new Sessions(Files.createDirectories(data.toAbsolutePath().normalize()));
+        this(port, data, System.getenv("YEKDB_ADMIN_PASSWORD"));
+    }
+
+    public YekdbServer(int port, Path data, String bootstrapPassword) throws IOException {
+        sessions = new Sessions(Files.createDirectories(data.toAbsolutePath().normalize()), bootstrapPassword);
         listener = new ServerSocket(port, 64, InetAddress.getByName("127.0.0.1"));
         acceptor = Thread.ofPlatform().name("yekdb-accept").start(this::accept);
     }

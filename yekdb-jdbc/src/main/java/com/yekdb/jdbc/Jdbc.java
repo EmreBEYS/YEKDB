@@ -45,7 +45,7 @@ abstract class Jdbc implements InvocationHandler {
         YekdbClient.Result send(String sql) throws SQLException {
             try { return client.execute(sql); }
             catch (YekdbClient.ServerError e) {
-                throw new SQLException(e.getMessage(), "HY000", e.code(), e);
+                throw new SQLException(e.getMessage(), e.code() == 4250 ? "42501" : "HY000", e.code(), e);
             } catch (IOException e) {
                 close();
                 throw new SQLException("Connection lost", "08006", e);
