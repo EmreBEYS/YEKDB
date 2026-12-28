@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
  * Thread-safe, fixed-capacity LRU page cache.
@@ -21,6 +22,19 @@ import java.util.Objects;
  * victims.</p>
  */
 public final class BufferPoolManager {
+    // Include short-lived storage engines, independent of instance resets.
+    private static final LongAdder totalCacheHits = new LongAdder();
+    private static final LongAdder totalCacheMisses = new LongAdder();
+    private static final LongAdder totalPhysicalPageReads = new LongAdder();
+    private static final LongAdder totalPhysicalPageWrites = new LongAdder();
+    private static final LongAdder totalEvictions = new LongAdder();
+    private static final LongAdder totalFlushes = new LongAdder();
+
+    public static BufferPoolStats processStats() {
+        return new BufferPoolStats(totalCacheHits.sum(), totalCacheMisses.sum(),
+                totalPhysicalPageReads.sum(), totalPhysicalPageWrites.sum(),
+                totalEvictions.sum(), totalFlushes.sum());
+    }
 
     private final PageManager pageManager;
     private final PageSerializer serializer;
@@ -69,14 +83,17 @@ public final class BufferPoolManager {
         Frame frame = frames.get(pageId);
         if (frame != null) {
             cacheHits++;
+            totalCacheHits.increment();
             frame.pinCount++;
             return frame.page;
         }
 
         cacheMisses++;
+        totalCacheMisses.increment();
         ensureCapacity();
         Page page = pageManager.readPageFromDisk(pageId);
         physicalPageReads++;
+        totalPhysicalPageReads.increment();
         frame = new Frame(page, serializer.serialize(page));
         frame.pinCount = 1;
         frames.put(pageId, frame);
@@ -120,6 +137,7 @@ public final class BufferPoolManager {
             if (pageId < logicalPageCount) {
                 Page diskPage = pageManager.readPageFromDisk(pageId);
                 physicalPageReads++;
+                totalPhysicalPageReads.increment();
                 frame = new Frame(
                         copy(page),
                         serializer.serialize(diskPage)
@@ -244,6 +262,7 @@ public final class BufferPoolManager {
         }
         frames.remove(victimId);
         evictions++;
+        totalEvictions.increment();
     }
 
     private void flushFrame(Frame frame) throws IOException {
@@ -281,7 +300,9 @@ public final class BufferPoolManager {
         pageManager.writePageToDisk(frame.page);
         frame.dirty = false;
         physicalPageWrites++;
+        totalPhysicalPageWrites.increment();
         flushes++;
+        totalFlushes.increment();
     }
 
     private Frame requireFrame(int pageId) {

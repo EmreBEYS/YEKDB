@@ -50,6 +50,9 @@ public final class TerminalCommandParser {
                             arguments
                     );
 
+            case "\\buffers" -> new TerminalCommand(TerminalCommandType.BUFFERS, arguments);
+            case "\\locks" -> new TerminalCommand(TerminalCommandType.LOCKS, arguments);
+            case "\\deadlocks" -> new TerminalCommand(TerminalCommandType.DEADLOCKS, arguments);
             case "\\history" ->
                     new TerminalCommand(
                             TerminalCommandType.HISTORY,
