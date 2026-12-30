@@ -1,0 +1,190 @@
+name: YEKDB CI and release
+
+on:
+  push:
+    branches: [main, 'ci/**']
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yekdb-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  version:
+    name: Validate Maven version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.project.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: project
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args=(--tag "$GITHUB_REF_NAME")
+          fi
+          version=$(python3 tools/version.py "${args[@]}")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "YEKDB $version" >> "$GITHUB_STEP_SUMMARY"
+
+  core:
+    name: Core, JDBC and integration tests
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Test core and JDBC, run packaged programs and soak test
+        shell: bash
+        run: |
+          chmod +x yekdb-launcher/mvnw
+          ./yekdb-launcher/mvnw -B -f pom.xml clean install
+          ./yekdb-launcher/mvnw -B -f yekdb-jdbc/pom.xml clean verify
+          java demo/PackageSmoke.java
+          java -Xmx256m -cp target/classes benchmarks/v2/Soak.java 5 target
+      - name: Stage Java packages
+        shell: bash
+        run: |
+          mkdir dist
+          cp target/yekdb{,-server,-client}-"$VERSION.jar" "yekdb-jdbc/target/yekdb-jdbc-$VERSION.jar" dist/
+          cd dist
+          sha256sum *.jar > "SHA256SUMS-core-$VERSION.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-release
+          path: dist/
+          if-no-files-found: error
+
+  launcher:
+    name: Launcher tests
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install core before testing the launcher
+        shell: bash
+        run: |
+          chmod +x yekdb-launcher/mvnw
+          ./yekdb-launcher/mvnw -B -f pom.xml clean install -Dmaven.test.skip=true
+          ./yekdb-launcher/mvnw -B -f yekdb-launcher/pom.xml clean verify
+
+  desktop:
+    name: Package ${{ matrix.platform }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-2025
+          - platform: macos
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build Windows x64 installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./yekdb-launcher/scripts/build-windows.ps1 -Version $env:VERSION
+          $asset = "YEKDB-Setup-$env:VERSION.exe"
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item -LiteralPath "yekdb-launcher/dist/$asset" -Destination dist
+          $hash = (Get-FileHash -LiteralPath "dist/$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("dist/SHA256SUMS-$env:VERSION.txt", "$hash  $asset`n", [Text.UTF8Encoding]::new($false))
+      - name: Build Apple silicon DMG
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          chmod +x yekdb-launcher/mvnw yekdb-launcher/scripts/build-macos.sh
+          ./yekdb-launcher/scripts/build-macos.sh "$VERSION"
+          mkdir dist
+          cp "yekdb-launcher/dist/YEKDB-$VERSION-arm64.dmg" dist/
+          cd dist
+          shasum -a 256 "YEKDB-$VERSION-arm64.dmg" > "SHA256SUMS-macOS-$VERSION.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}-release
+          path: dist/
+          if-no-files-found: error
+
+  verify:
+    name: Verify nine release files
+    needs: [version, core, launcher, desktop]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-release'
+          path: dist
+          merge-multiple: true
+      - name: Check names, sizes and SHA-256
+        shell: bash
+        working-directory: dist
+        run: |
+          files=(yekdb{,-client,-server,-jdbc}-"$VERSION.jar" "YEKDB-Setup-$VERSION.exe"
+                 "YEKDB-$VERSION-arm64.dmg" SHA256SUMS{,-core,-macOS}-"$VERSION.txt")
+          for file in "${files[@]}"; do test -s "$file"; done
+          test "$(find . -type f | wc -l)" -eq "${#files[@]}"
+          sha256sum --check --strict SHA256SUMS*.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: verified-packages
+          overwrite: true
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [version, verify]
+    if: github.event_name == 'push' && github.ref == format('refs/tags/v{0}', needs.version.outputs.version)
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-packages
+          path: dist
+      - name: Create release from the existing tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/Releases/YEKDB_${VERSION}_Release_Notes.md"
+          args=(--generate-notes)
+          if [[ -s "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "v$VERSION" dist/* --verify-tag --title "YEKDB v$VERSION" "${args[@]}"

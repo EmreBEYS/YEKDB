@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '2.1.0',
+    [string]$Version,
     [string]$CertificateThumbprint,
     [string]$TimestampUrl = 'http://timestamp.digicert.com'
 )
@@ -8,6 +8,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $repositoryRoot = Split-Path -Parent $projectRoot
+$pomVersion = ([xml](Get-Content -Raw -LiteralPath (Join-Path $repositoryRoot 'pom.xml'))).project.version
+if (-not $Version) { $Version = $pomVersion }
+if ($Version -ne $pomVersion) { throw "Expected version $pomVersion, got $Version" }
 $maven = Join-Path $projectRoot 'mvnw.cmd'
 $packageInput = Join-Path $projectRoot 'target\package-input'
 $imageRoot = Join-Path $projectRoot 'target\windows-image'

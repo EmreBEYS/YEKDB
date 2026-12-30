@@ -3,7 +3,7 @@
 
 Build with Java 21. Run `mvn clean install` and `mvn -f yekdb-jdbc/pom.xml clean verify`, then `java demo/PackageSmoke.java` to exercise the executable server, CLI and JDBC driver together.
 
-[Quick start and upgrade](docs/Releases/YEKDB_2.1.0_Release_Notes.md) · [Technical report](docs/V2_REPORT.md) · [JDBC demo](demo/JdbcDemo.java)
+[CI and release guide](docs/CI_RELEASE.md) · [Quick start and upgrade](docs/Releases/YEKDB_2.1.0_Release_Notes.md) · [Technical report](docs/V2_REPORT.md) · [JDBC demo](demo/JdbcDemo.java)
 
 The server requires credentials and runs on loopback without TLS. [Local benchmarks](docs/Benchmarks/V2.md) recorded higher SQL latency than V1, particularly for bulk inserts.
 
