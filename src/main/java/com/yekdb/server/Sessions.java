@@ -6,6 +6,14 @@ import com.yekdb.query.datasource.StorageQueryDataSource;
 import com.yekdb.query.executor.ExecuteResult;
 import com.yekdb.query.executor.QueryExecutor;
 
+import com.yekdb.storage.record.Row;
+import com.yekdb.storage.table.Column;
+import com.yekdb.storage.table.DataType;
+import com.yekdb.storage.table.TableManager;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,6 +24,8 @@ final class Sessions {
         Busy() { super("Database busy"); }
     }
 
+    private static final Pattern DISCOVERY =
+            Pattern.compile("(?i)SHOW\\s+(DATABASES|TABLES|CATALOG)\\s*;?");
     private final Path root;
     private final Map<Path, DatabaseSlot> databases = new HashMap<>();
 
@@ -82,7 +92,49 @@ final class Sessions {
             return new Operations.Client(id, actor, database, selected != null && selected.owner == this);
         }
 
+        // Called under the session lock. A snapshot never changes the selected database.
+        private ExecuteResult discover(String kind) {
+            boolean full = kind.equalsIgnoreCase("CATALOG");
+            boolean tablesOnly = kind.equalsIgnoreCase("TABLES");
+            var rows = new ArrayList<Row>();
+            if (!tablesOnly) {
+                for (String name : new DatabaseManager(root).listDatabases()) {
+                    if (!access.visibleDatabase(actor, name)) continue;
+                    boolean active = name.equals(database);
+                    rows.add(new Row(full
+                            ? List.of("DATABASE", name, "", "", "", Boolean.toString(active),
+                                    Boolean.toString(active && selected != null && selected.owner == this))
+                            : List.of(name)));
+                }
+            }
+            if (tablesOnly && selected == null) throw new IllegalStateException("Select a database first");
+            if (tablesOnly && !access.visibleDatabase(actor, database)) throw new AccessCatalog.Denied();
+            if ((tablesOnly || full) && selected != null && access.visibleDatabase(actor, database)) {
+                if (selected.owner != null && selected.owner != this) throw new Busy();
+                var catalogTables = new TableManager(root.resolve(database));
+                catalogTables.loadCatalog();
+                for (String name : catalogTables.listTableNames().stream().sorted().toList()) {
+                    if (!access.visibleTable(actor, database, name)) continue;
+                    if (tablesOnly) {
+                        rows.add(new Row(List.of(name)));
+                        continue;
+                    }
+                    rows.add(new Row(List.of("TABLE", database, name, "", "", "", "")));
+                    for (var column : catalogTables.getTable(name).getColumns()) {
+                        rows.add(new Row(List.of("COLUMN", database, name, column.getName(),
+                                column.getTypeDeclaration(), "", "")));
+                    }
+                }
+            }
+            String fields = full ? "kind database_name table_name column_name data_type is_current active_tx"
+                    : tablesOnly ? "table_name" : "database_name";
+            return ExecuteResult.selectSuccess("Catalog snapshot", Arrays.stream(fields.split(" "))
+                    .map(name -> new Column(name, DataType.STRING)).toList(), rows);
+        }
+
         private ExecuteResult run(String sql) {
+            var discovery = DISCOVERY.matcher(sql.strip());
+            if (discovery.matches()) return discover(discovery.group(1));
             if (access.manage(actor, sql)) return ExecuteResult.success("Access catalog updated");
             var backup = PhysicalBackup.parse(sql);
             if (backup != null) return backup(backup);

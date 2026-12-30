@@ -25,7 +25,7 @@ class CliIntegrationTest {
                 application.execute("version");
 
         assertTrue(versionResult.isSuccess());
-        assertTrue(versionResult.getMessage().contains("2.0.0"));
+        assertTrue(versionResult.getMessage().contains("2.1.0"));
 
         CliCommandResult statusResult =
                 application.execute("status");

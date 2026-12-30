@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '2.0.0',
+    [string]$Version = '2.1.0',
     [string]$CertificateThumbprint,
     [string]$TimestampUrl = 'http://timestamp.digicert.com'
 )
@@ -18,7 +18,7 @@ $numericVersion = if ($Version -match '^\d+\.\d+\.\d+$') { "$Version.0" } else {
 
 Push-Location $projectRoot
 try {
-    & $maven -f (Join-Path $repositoryRoot 'pom.xml') clean package '-Dmaven.test.skip=true'
+    & $maven -f (Join-Path $repositoryRoot 'pom.xml') clean install '-Dmaven.test.skip=true'
     if ($LASTEXITCODE -ne 0) { throw 'YEKDB core build failed.' }
     & $maven clean package
     if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }

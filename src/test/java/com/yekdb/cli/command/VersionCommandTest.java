@@ -25,7 +25,7 @@ class VersionCommandTest {
 
         assertTrue(
                 result.getMessage()
-                        .contains("2.0.0")
+                        .contains("2.1.0")
         );
     }
 }
