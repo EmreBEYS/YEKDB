@@ -1,6 +1,15 @@
 name: Release YEKDB v2.1.0
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-v2.1.0.yml'
+      - 'src/**'
+      - 'demo/**'
+      - 'benchmarks/v2/**'
+      - 'yekdb-jdbc/**'
+      - 'pom.xml'
+      - 'yekdb-launcher/**'
   push:
     branches: [release/2.1.0-yekdbadmin]
 permissions:
