@@ -62,3 +62,31 @@ to a callback and returns a Summary. Do not issue another query on that connecti
 from the callback. Catch `YekdbClient.ServerError` and inspect `code()` for SQL
 and busy errors. Transport failures are IOExceptions. The engine still builds
 the query result in memory before the server sends batches.
+
+## Catalog discovery extension for v1
+
+These authenticated, read-only QUERY strings use the existing META, ROWS and DONE
+frames. The handshake stays at 1. Commands ignore case and accept a trailing semicolon.
+They never change the selected database or start a transaction.
+
+| Request | STRING fields |
+| --- | --- |
+| SHOW DATABASES | database_name |
+| SHOW TABLES | table_name |
+| SHOW CATALOG | kind, database_name, table_name, column_name, data_type, is_current, active_tx |
+
+SHOW DATABASES lists databases visible through CONNECT. SHOW TABLES requires
+a selected database. Tables are visible with a database or table grant for
+SELECT, INSERT, UPDATE or DELETE. Direct grants and roles both apply. Admin
+sees all objects. Visibility alone does not grant read access to table data.
+
+SHOW CATALOG returns one snapshot. DATABASE rows come first and use lowercase
+true or false for is_current and active_tx (ownership by this session). Each
+visible TABLE in the current database is followed by COLUMN rows in declaration
+order. Unused fields are empty strings. No selection yields only DATABASE rows.
+Revoking CONNECT hides that database on the next snapshot. A different
+transaction owner can return BUSY (2002). The client can refresh once it ends.
+
+YekDBAdmin requests SHOW CATALOG on connect, after successful statements and
+on refresh. It falls back to manual names if the initial probe returns SQL
+error 2001, as on servers predating this extension.

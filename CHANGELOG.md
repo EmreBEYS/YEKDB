@@ -2,6 +2,12 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [2.1.0]
+
+YekDBAdmin adds a graphical SQL editor, local and server object browsers and CSV export.
+The v1 protocol now supports permission-filtered catalog queries.
+See [installation and upgrade notes](docs/Releases/YEKDB_2.1.0_Release_Notes.md).
+
 ## [2.0.0] - 2026-12-28
 
 Physical backup and restore, runtime diagnostics, benchmark gates, runnable client

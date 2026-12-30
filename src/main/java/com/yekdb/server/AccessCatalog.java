@@ -141,6 +141,18 @@ final class AccessCatalog {
         require(allowed(user, op, db) || allowed(user, op, db + "." + table));
     }
 
+    synchronized boolean visibleDatabase(String actor, String db) {
+        return actor.equals("admin") || allowed(actor, "CONNECT", db);
+    }
+
+    synchronized boolean visibleTable(String actor, String db, String name) {
+        if (actor.equals("admin")) return true;
+        if (!visibleDatabase(actor, db)) return false;
+        for (String op : List.of("SELECT", "INSERT", "UPDATE", "DELETE"))
+            if (allowed(actor, op, db) || allowed(actor, op, db + "." + name)) return true;
+        return false;
+    }
+
     synchronized void check(String actor, String db, Command command) {
         if (actor.equals("admin") || command instanceof RollbackTransactionCommand) return;
         if (command instanceof UseDatabaseCommand use) {

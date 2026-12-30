@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.0.0}"
+VERSION="${1:-2.1.0}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPOSITORY_ROOT="$(cd "$PROJECT_ROOT/.." && pwd)"
 DIST_DIR="$PROJECT_ROOT/dist"
@@ -45,10 +45,10 @@ fi
 
 cd "$PROJECT_ROOT"
 if [[ -n "${MAVEN_REPO_LOCAL:-}" ]]; then
-  ./mvnw -f "$REPOSITORY_ROOT/pom.xml" clean package -DskipTests "-Dmaven.repo.local=$MAVEN_REPO_LOCAL"
+  ./mvnw -f "$REPOSITORY_ROOT/pom.xml" clean install -DskipTests "-Dmaven.repo.local=$MAVEN_REPO_LOCAL"
   ./mvnw clean package "-Dmaven.repo.local=$MAVEN_REPO_LOCAL"
 else
-  ./mvnw -f "$REPOSITORY_ROOT/pom.xml" clean package -DskipTests
+  ./mvnw -f "$REPOSITORY_ROOT/pom.xml" clean install -DskipTests
   ./mvnw clean package
 fi
 

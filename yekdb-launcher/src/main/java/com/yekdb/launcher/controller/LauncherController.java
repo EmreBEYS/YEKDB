@@ -77,6 +77,11 @@ public final class LauncherController {
         checkForUpdates();
     }
 
+    @FXML private void showAdmin() {
+        com.yekdb.launcher.admin.AdminWindow.open(
+                config.installDirectory().toAbsolutePath().resolveSibling("data"));
+    }
+
     @FXML private void showHome() { showPage(homePage); }
     @FXML private void showReleases() { showPage(releasesPage); }
     @FXML private void showSettings() { showPage(settingsPage); }
@@ -184,6 +189,10 @@ public final class LauncherController {
     @FXML
     private void launchYekdb() {
         try {
+            if (com.yekdb.launcher.admin.AdminWindow.localOpen()) {
+                activityLabel.setText("Terminali açmadan önce YekDBAdmin yerel bağlantısını kapatın.");
+                return;
+            }
             runner.launch();
             AppLog.info("YEKDB SQL terminali başlatıldı");
             activityLabel.setText("YEKDB SQL terminali ayrı pencerede açıldı");
