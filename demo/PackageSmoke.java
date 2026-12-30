@@ -27,9 +27,14 @@ public class PackageSmoke {
     }
 
     public static void main(String[] args) throws Exception {
+        var pom = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(Path.of("pom.xml").toFile());
+        String version = javax.xml.xpath.XPathFactory.newInstance().newXPath()
+                .evaluate("/project/version", pom).strip();
+        if (!version.matches("[0-9]+[.][0-9]+[.][0-9]+")) throw new IllegalArgumentException("Invalid Maven version");
         Path root = Files.createTempDirectory(Path.of("target"), "smoke");
         Path log = root.resolve("server.log");
-        var builder = new ProcessBuilder(JAVA, "-jar", "target/yekdb-server-2.1.0.jar",
+        var builder = new ProcessBuilder(JAVA, "-jar", "target/yekdb-server-" + version + ".jar",
                 "--port", "0", "--data", root.resolve("data").toString())
                 .redirectErrorStream(true).redirectOutput(log.toFile());
         builder.environment().put("YEKDB_ADMIN_PASSWORD", PASSWORD);
@@ -43,8 +48,8 @@ public class PackageSmoke {
                 Thread.sleep(100);
             }
             if (port == null) throw new AssertionError(Files.readString(log));
-            run(root, "\\health\n\\sessions\n\\q\n", "hit_ratio", "-jar", "target/yekdb-client-2.1.0.jar", port);
-            run(root, "", "JDBC OK", "-cp", "yekdb-jdbc/target/yekdb-jdbc-2.1.0.jar", "demo/JdbcDemo.java", port);
+            run(root, "\\health\n\\sessions\n\\q\n", "hit_ratio", "-jar", "target/yekdb-client-" + version + ".jar", port);
+            run(root, "", "JDBC OK", "-cp", "yekdb-jdbc/target/yekdb-jdbc-" + version + ".jar", "demo/JdbcDemo.java", port);
             run(root, """
                     CREATE DATABASE original
                     USE DATABASE original
@@ -57,7 +62,7 @@ public class PackageSmoke {
                     RESTORE DATABASE original FROM 'safe'
                     USE DATABASE original
                     SELECT * FROM items
-                    """, "\n98765", "-jar", "target/yekdb-client-2.1.0.jar", port);
+                    """, "\n98765", "-jar", "target/yekdb-client-" + version + ".jar", port);
         } finally {
             server.destroy();
             if (!server.waitFor(10, TimeUnit.SECONDS)) server.destroyForcibly();

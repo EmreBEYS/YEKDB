@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.1.0}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPOSITORY_ROOT="$(cd "$PROJECT_ROOT/.." && pwd)"
+POM_VERSION="$(xmllint --xpath 'normalize-space(/*[local-name()="project"]/*[local-name()="version"])' "$REPOSITORY_ROOT/pom.xml")"
+VERSION="${1:-$POM_VERSION}"
+if [[ "$VERSION" != "$POM_VERSION" ]]; then
+  echo "Expected version $POM_VERSION, got $VERSION" >&2
+  exit 1
+fi
 DIST_DIR="$PROJECT_ROOT/dist"
 PACKAGE_INPUT="$PROJECT_ROOT/target/package-input"
 APP_NAME="YEKDB"
