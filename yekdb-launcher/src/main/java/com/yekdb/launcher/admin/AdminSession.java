@@ -14,9 +14,9 @@ import java.util.regex.Pattern;
 /** All calls are serialized on the window's worker thread. */
 final class AdminSession implements AutoCloseable {
     record Result(List<String> headers, List<List<String>> rows, String message) {}
-    record Catalog(String selected, List<String> databases, Map<String,List<String>> tables, boolean transaction) {}
+    record Catalog(String selected, List<String> databases, Map<String,List<ColumnInfo>> tables, boolean transaction) {}
     private static final Pattern USE = Pattern.compile("(?i)USE\\s+DATABASE\\s+(\\w+)\\s*;?");
-    private final Map<String,Map<String,List<String>>> known = new TreeMap<>();
+    private final Map<String,Map<String,List<ColumnInfo>>> known = new TreeMap<>();
     private String selected = "";
     private DatabaseManager manager;
     private QueryExecutor engine;
@@ -49,7 +49,7 @@ final class AdminSession implements AutoCloseable {
 
     private Catalog remoteCatalog() throws IOException {
         var databases = new ArrayList<String>();
-        var tables = new TreeMap<String,List<String>>();
+        var tables = new TreeMap<String,List<ColumnInfo>>();
         String active = "";
         boolean tx = false;
         var snapshot = client.execute("SHOW CATALOG");
@@ -63,7 +63,7 @@ final class AdminSession implements AutoCloseable {
                     }
                 }
                 case "TABLE" -> tables.put(row.get(2), new ArrayList<>());
-                case "COLUMN" -> tables.get(row.get(2)).add(row.get(3)+"   ·   "+row.get(4));
+                case "COLUMN" -> tables.get(row.get(2)).add(new ColumnInfo(row.get(3), row.get(4)));
                 default -> throw new IOException("Bilinmeyen katalog kaydı");
             }
         }
@@ -84,12 +84,12 @@ final class AdminSession implements AutoCloseable {
         if (manual)
             return new Catalog(selected, List.copyOf(known.keySet()), new TreeMap<>(known.getOrDefault(selected, Map.of())), transaction);
         var meta = new TerminalMetadataService(manager);
-        var tables = new TreeMap<String,List<String>>();
+        var tables = new TreeMap<String,List<ColumnInfo>>();
         selected = manager.getCurrentDatabase() == null ? "" : meta.getCurrentDatabaseName();
         if (!selected.isEmpty()) {
             for (String table : meta.listTables())
                 tables.put(table, meta.describeColumns(table).stream()
-                    .map(c -> c.getName()+"   ·   "+c.getTypeDeclaration()).toList());
+                    .map(c -> new ColumnInfo(c.getName(), c.getTypeDeclaration())).toList());
         }
         return new Catalog(selected, manager.listDatabases(), tables, engine.hasActiveTransaction());
     }
@@ -109,7 +109,7 @@ final class AdminSession implements AutoCloseable {
                 var preview = Pattern.compile("(?i)SELECT \\* FROM (\\w+) LIMIT 100;").matcher(sql);
                 if (preview.matches() && known.containsKey(selected))
                     known.get(selected).put(preview.group(1), summary.columns().stream()
-                        .map(c -> c.name()+"   ·   "+c.type()).toList());
+                        .map(c -> new ColumnInfo(c.name(), String.valueOf(c.type()))).toList());
             }
             return new Result(summary.columns().stream().map(c -> c.name()).toList(), result.rows(),
                     summary.message()+"   ·   Etkilenen satır "+summary.affectedRows());

@@ -20,6 +20,18 @@ public final class AdminWindow {
     private final Stage stage = new Stage();
     private final BorderPane root = new BorderPane();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final TabPane tabs = new TabPane();
+    private final Tab overview = new Tab("Genel bakış");
+    private final Tab query = new Tab("SQL ve sonuçlar");
+    private final Label databases = label("", "metric");
+    private final Label tables = label("", "metric");
+    private final Label columns = label("", "metric");
+    private final Label objectName = label("", "title");
+    private final Label resultSource = label("", "muted");
+    private final TableView<ColumnInfo> structure = new TableView<>();
+    private final Button sample = primary("İlk 100 satır", () -> preview(this.selectedTable));
+    private String selectedTable;
+    private final Map<TreeItem<String>,String> objects = new IdentityHashMap<>();
     private final TextArea editor = new TextArea();
     private final TextField filter = new TextField();
     private final TreeView<String> tree = new TreeView<>();
@@ -62,7 +74,23 @@ public final class AdminWindow {
                 disconnect(true);
             } else finish();
         });
-        filter.setPromptText("Tablo ara");
+        filter.setPromptText("Veritabanı, tablo veya sütun");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.getTabs().addAll(overview, query);
+        tree.getSelectionModel().selectedItemProperty().addListener((o,old,item) -> {
+            String table = objects.get(item);
+            if (table != null) {
+                inspect(table);
+                tabs.getSelectionModel().select(overview);
+            }
+        });
+        var name = new TableColumn<ColumnInfo,String>("Sütun adı");
+        name.setCellValueFactory(v -> new ReadOnlyStringWrapper(v.getValue().name()));
+        var type = new TableColumn<ColumnInfo,String>("Veri tipi");
+        type.setCellValueFactory(v -> new ReadOnlyStringWrapper(v.getValue().type()));
+        structure.getColumns().add(name);
+        structure.getColumns().add(type);
+        structure.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         filter.textProperty().addListener((o,a,b) -> rebuild());
         tree.setShowRoot(false);
         tree.setOnMouseClicked(e -> { if (e.getClickCount()==2 && e.getButton()==MouseButton.PRIMARY && e.getTarget()!=tree) activate(); });
@@ -168,7 +196,7 @@ public final class AdminWindow {
             workspace();
             update(data);
             message(session.manual() ? "Eski sunucu sürümü. Otomatik listeleme için sunucuyu güncelleyin." :
-                    "Veritabanına çift tıklayarak tabloları, tabloya çift tıklayarak ilk 100 satırı görüntüleyin.",false);
+                    "Veritabanına çift tıklayın. Tabloyu incelemek için bir kez, satırları görmek için iki kez tıklayın.",false);
         });
     }
     private void workspace() {
@@ -187,8 +215,26 @@ public final class AdminWindow {
         VBox.setVgrow(tree,Priority.ALWAYS);
         side.setMinWidth(225);
         var tools = bar(label("SQL editörü","title"),space());
+        var stats = bar(metric("Veritabanları", databases), metric("Tablolar", tables), metric("Sütunlar", columns));
+        var detail = panel(bar(objectName,space(),sample),structure);
+        VBox.setVgrow(structure,Priority.ALWAYS);
+        VBox.setVgrow(detail,Priority.ALWAYS);
+        var dashboard = new VBox(10,stats,detail);
+        dashboard.setPadding(new Insets(10));
+        overview.setContent(dashboard);
         if (!local) {
             var menu = new MenuButton("Sunucu");
+            var reports = bar(label("Sunucu","accent"),space());
+            for (String report : List.of("HEALTH","SESSIONS","LOCKS","SLOW QUERIES")) {
+                String caption = switch (report) {
+                    case "HEALTH" -> "Durum";
+                    case "SESSIONS" -> "Oturumlar";
+                    case "LOCKS" -> "Kilitler";
+                    default -> "Yavaş sorgular";
+                };
+                reports.getChildren().add(button(caption,() -> execute("SHOW "+report)));
+            }
+            dashboard.getChildren().add(reports);
             for (String report:List.of("HEALTH","SESSIONS","TRANSACTIONS","LOCKS","SLOW QUERIES","BUFFER POOL","WAL")) {
                 var item = new MenuItem(report); item.setOnAction(e -> execute("SHOW "+report));
                 menu.getItems().add(item);
@@ -198,13 +244,41 @@ public final class AdminWindow {
         tools.getChildren().addAll(button("Temizle",editor::clear),primary("▶   Çalıştır    F5",this::run));
         var sql = panel(tools,editor,label("Ctrl + Enter   ·   Seçili SQL’i veya tek bir komutu çalıştırır.","muted"));
         VBox.setVgrow(editor,Priority.ALWAYS);
-        var results = panel(bar(label("Sonuçlar","title"),count,space(),export),grid);
+        resultSource.setMaxWidth(Double.MAX_VALUE);
+        var results = panel(bar(label("Sonuçlar","title"),count,space(),export),resultSource,grid);
         VBox.setVgrow(grid,Priority.ALWAYS);
         var right = new SplitPane(sql,results); right.setOrientation(Orientation.VERTICAL);
         right.setDividerPositions(.46);
-        var split = new SplitPane(side,right); split.setDividerPositions(.245);
+        query.setContent(right);
+        tabs.getSelectionModel().select(overview);
+        tabs.setMinWidth(490);
+        var split = new SplitPane(side,tabs); split.setDividerPositions(.26);
         root.setCenter(split);
         clearResults();
+    }
+
+    private static VBox metric(String caption, Label value) {
+        var card = panel(label(caption,"muted"),value);
+        card.setSpacing(3);
+        card.setPrefWidth(180);
+        HBox.setHgrow(card,Priority.ALWAYS);
+        return card;
+    }
+
+    private void inspect(String table) {
+        selectedTable = table;
+        objectName.setText(table == null ? "Tablo yapısı" : catalog.selected()+"  /  "+table);
+        objectName.setTooltip(new Tooltip(objectName.getText()));
+        sample.setDisable(table == null);
+        structure.getItems().clear();
+        if (table != null) {
+            structure.getItems().setAll(catalog.tables().get(table));
+            structure.sort();
+        }
+        String hint = catalog.selected().isEmpty() ? "Soldan bir veritabanı açın veya yeni bir tane oluşturun."
+                : catalog.tables().isEmpty() ? "Görünür tablo yok. Tablo taslağıyla başlayabilirsiniz."
+                : table == null ? "Sütunları incelemek için soldan bir tablo seçin." : "Görünür sütun yok.";
+        structure.setPlaceholder(label(hint,"muted"));
     }
 
     private void ask(String title,Consumer<String> action) {
@@ -221,12 +295,15 @@ public final class AdminWindow {
         return alert.showAndWait().orElse(ButtonType.NO)==ButtonType.YES;
     }
     private void template(String sql) {
-        if (editor.getText().isBlank() || confirm("Editördeki metin değiştirilsin mi?")) editor.setText(sql);
+        if (editor.getText().isBlank() || confirm("Editördeki metin değiştirilsin mi?")) {
+            editor.setText(sql);
+            tabs.getSelectionModel().select(query);
+            editor.requestFocus();
+        }
     }
     private void use(String name) { execute("USE DATABASE "+AdminSession.id(name)+";"); }
     private void preview(String table) {
         String sql = "SELECT * FROM "+AdminSession.id(table)+" LIMIT 100;";
-        if (editor.getText().isBlank() || editor.getText().matches("SELECT [*] FROM [A-Za-z0-9_]+ LIMIT 100;")) editor.setText(sql);
         execute(sql);
     }
     private void activate() {
@@ -236,35 +313,58 @@ public final class AdminWindow {
         }
     }
     private void update(AdminSession.Catalog data) {
-        if (catalog != null && !catalog.selected().equals(data.selected())) filter.clear();
+        if (catalog == null || !catalog.selected().equals(data.selected())) {
+            selectedTable = null;
+            filter.clear();
+        }
         catalog = data;
+        databases.setText(String.valueOf(data.databases().size()));
+        tables.setText(String.valueOf(data.tables().size()));
+        columns.setText(String.valueOf(data.tables().values().stream().mapToInt(List::size).sum()));
+        inspect(selectedTable != null && data.tables().containsKey(selectedTable) ? selectedTable : null);
         context.setText("●   "+(data.selected().isEmpty()?"Bağlı":data.selected())+(data.transaction()?"   /   Açık işlem":""));
         rebuild();
     }
     private void rebuild() {
         if (catalog==null) return;
         actions.clear();
+        objects.clear();
+        String term = filter.getText().strip().toLowerCase(Locale.ROOT);
         var top = new TreeItem<String>("YEKDB");
         for (String db:catalog.databases()) {
             boolean active = db.equals(catalog.selected());
+            boolean dbMatch = db.toLowerCase(Locale.ROOT).contains(term);
+            if (!active && !dbMatch) continue;
             var branch = new TreeItem<>((active?"●  ":"○  ")+db);
             top.getChildren().add(branch);
             if (!active) { actions.put(branch,() -> use(db)); continue; }
             branch.setExpanded(true);
             catalog.tables().forEach((table,columns) -> {
-                if (!table.toLowerCase(Locale.ROOT).contains(filter.getText().toLowerCase(Locale.ROOT))) return;
+                boolean direct = dbMatch || table.toLowerCase(Locale.ROOT).contains(term);
+                if (!direct && columns.stream().noneMatch(c -> c.matches(term))) return;
                 var item = new TreeItem<>("▦  "+table);
                 branch.getChildren().add(item);
                 actions.put(item,() -> preview(table));
-                columns.forEach(c -> item.getChildren().add(new TreeItem<>(c)));
+                objects.put(item,table);
+                item.setExpanded(!direct);
+                for (ColumnInfo c : columns) {
+                    if (!direct && !c.matches(term)) continue;
+                    var child = new TreeItem<>(c.name()+"   ·   "+c.type());
+                    objects.put(child,table);
+                    item.getChildren().add(child);
+                }
             });
         }
+        if (!term.isEmpty()) {
+            top.getChildren().removeIf(b -> b.getChildren().isEmpty()
+                    && !b.getValue().toLowerCase(Locale.ROOT).contains(term));
+        }
         tree.setRoot(top); top.setExpanded(true);
-        if (top.getChildren().isEmpty()) top.getChildren().add(new TreeItem<>(session.manual()?"Adıyla açın":"Görünür veritabanı yok"));
+        if (top.getChildren().isEmpty()) top.getChildren().add(new TreeItem<>(!term.isEmpty()?"Eşleşme yok":session.manual()?"Adıyla açın":"Görünür veritabanı yok"));
     }
     private void refresh() { task(session::catalog,data -> { update(data); message("Nesneler yenilendi.",false); }); }
     private void run() {
-        if (busy || session==null) return;
+        if (busy || session==null || tabs.getSelectionModel().getSelectedItem()!=query) return;
         String sql = (editor.getSelectedText().isBlank()?editor.getText():editor.getSelectedText()).strip();
         if (sql.isBlank()) { message("Önce bir SQL komutu yazın.",true); return; }
         if (sql.matches("(?is)^(DROP|DELETE|TRUNCATE|UPDATE|ALTER|RESTORE)\\b.*") &&
@@ -272,12 +372,16 @@ public final class AdminWindow {
         execute(sql);
     }
     private void clearResults() {
+        resultSource.setText("");
+        resultSource.setTooltip(null);
         grid.getItems().clear(); grid.getColumns().clear(); count.setText(""); export.setDisable(true);
     }
     private record Reply(AdminSession.Result result, AdminSession.Catalog data, String warning) {}
     private void execute(String sql) {
         if (busy) return;
         clearResults();
+        boolean switching = sql.matches("(?is)USE\\s+DATABASE\\s+.*");
+        if (!switching) tabs.getSelectionModel().select(query);
         long start = System.nanoTime();
         task(() -> {
             var result = session.execute(sql);
@@ -285,7 +389,12 @@ public final class AdminWindow {
             catch (IOException | RuntimeException e) { return new Reply(result,null,e.getMessage()); }
         }, reply -> {
             if (reply.data()!=null) update(reply.data());
+            if (switching) tabs.getSelectionModel().select(overview);
             var result = reply.result();
+            String source = sql.matches("SELECT [*] FROM [A-Za-z0-9_]+ LIMIT 100;")
+                    ? "Önizleme   ·   "+sql : sql.startsWith("SHOW ") ? "SHOW raporu" : "SQL editörü";
+            resultSource.setText(source);
+            resultSource.setTooltip(new Tooltip(source));
             for (int i=0;i<result.headers().size();i++) {
                 int index=i;
                 var col = new TableColumn<List<String>,String>(result.headers().get(i));
@@ -351,6 +460,10 @@ public final class AdminWindow {
     }
     private void disconnect(boolean exit) {
         task(() -> { session.close(); return true; },done -> {
+            structure.getItems().clear();
+            tree.setRoot(null);
+            objects.clear();
+            actions.clear();
             session=null; local=false; catalog=null; editor.clear(); filter.clear(); clearResults();
             if (exit) finish(); else login();
         });

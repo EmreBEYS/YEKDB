@@ -25,7 +25,7 @@ public final class ClientMain {
 
     public static void main(String[] args) throws IOException {
         if (args.length > 1 || (args.length == 1 && args[0].equals("--help"))) {
-            System.out.println("java -jar yekdb-client-2.1.0.jar [port]  (YEKDB_USER, YEKDB_PASSWORD)");
+            System.out.println("java -jar yekdb-client-2.2.0.jar [port]  (YEKDB_USER, YEKDB_PASSWORD)");
             return;
         }
         int port = args.length == 0 ? 7417 : Integer.parseInt(args[0]);

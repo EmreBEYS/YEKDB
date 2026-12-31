@@ -2,6 +2,10 @@
 
 All notable changes to YEKDB are documented in this file.
 
+## [2.2.0]
+
+YekDBAdmin now separates catalog inspection from SQL execution. Search visible objects by name, inspect column types and preview rows without replacing the editor contents.
+
 ## [2.1.0]
 
 YekDBAdmin adds a graphical SQL editor, local and server object browsers and CSV export.
