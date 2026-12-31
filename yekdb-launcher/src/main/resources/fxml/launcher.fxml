@@ -22,7 +22,7 @@
             <Button text="%nav.logs" onAction="#showLogs" maxWidth="Infinity" styleClass="nav-button"/>
             <Region VBox.vgrow="ALWAYS"/>
             <VBox spacing="6" styleClass="sidebar-footer">
-                <Label text="YEKDB 2.1.0" styleClass="footer-version"/>
+                <Label text="YEKDB 2.2.0" styleClass="footer-version"/>
                 <Label text="Java database platform" styleClass="muted"/>
             </VBox>
         </VBox>

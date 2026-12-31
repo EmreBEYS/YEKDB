@@ -1,15 +1,15 @@
-# YEKDB 2.1.0
+# YEKDB 2.2.0
 ### Yet Another Embedded Key Database
 
 Build with Java 21. Run `mvn clean install` and `mvn -f yekdb-jdbc/pom.xml clean verify`, then `java demo/PackageSmoke.java` to exercise the executable server, CLI and JDBC driver together.
 
-[CI and release guide](docs/CI_RELEASE.md) · [Quick start and upgrade](docs/Releases/YEKDB_2.1.0_Release_Notes.md) · [Technical report](docs/V2_REPORT.md) · [JDBC demo](demo/JdbcDemo.java)
+[CI and release guide](docs/CI_RELEASE.md) · [Quick start and upgrade](docs/Releases/YEKDB_2.2.0_Release_Notes.md) · [Technical report](docs/V2_REPORT.md) · [JDBC demo](demo/JdbcDemo.java)
 
 The server requires credentials and runs on loopback without TLS. [Local benchmarks](docs/Benchmarks/V2.md) recorded higher SQL latency than V1, particularly for bulk inserts.
 
 ### YekDBAdmin
 
-Open YekDBAdmin from the Launcher. Choose a local folder or sign in to a running loopback server. Double-click a database to browse tables and columns, then a table to preview rows. Use F5 to run SQL and export results to CSV. See [catalog discovery](docs/WIRE_PROTOCOL.md#catalog-discovery-extension-for-v1).
+Open YekDBAdmin from the Launcher. Choose a local folder or sign in to a running loopback server. Double-click a database to load its tables. Filter by database, table or column name. Select a table to inspect its structure or double-click to preview rows without replacing your SQL draft. Use F5 to run SQL and export results to CSV. See [catalog discovery](docs/WIRE_PROTOCOL.md#catalog-discovery-extension-for-v1).
 
 ### Sprint 01-23 · Benchmarks
 
